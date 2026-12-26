@@ -1,0 +1,135 @@
+import Foundation
+
+var good = 0, bad = 0
+func check(_ what: String, _ yes: Bool, _ more: String = "") { if yes { good += 1 } else { bad += 1; print("FAILED", what, more) } }
+typealias N = FakeNode
+func job(_ mac: FakeMac, _ app: String, _ steps: [[String: Any]], _ done: String? = nil, stopped: @escaping () -> Bool = { false }) -> (text: String, failed: Bool) {
+    var d: [String: Any] = ["app": app, "steps": steps]; d["done_when"] = done
+    do { return Act(mac, stopped: stopped).run(try Job(d)) } catch { return ("NOTHING DONE: " + (error as! Stop).why, true) }
+}
+func stops(_ what: String, _ r: (text: String, failed: Bool), _ part: String) { check(what, r.failed && r.text.contains(part), r.text) }
+func works(_ what: String, _ r: (text: String, failed: Bool), _ also: Bool = true) { check(what, !r.failed && also, r.text) }
+
+// A web music app: search, a page that comes later, and the Shuffle of the old page
+func music() -> (FakeMac, FakeApp, field: N, old: N, new: N, page: N) {
+    let field = N("TextField", "Search", value: "old words"), old = N("Button", "Shuffle"), new = N("Button", "Shuffle"), page = N("Group", nil, [N("Heading", "Abba"), old])
+    let app = FakeApp("x.music", "Music", N("Window", "Music", [N("WebArea", nil, [field, N("List", nil, [N("Link", "Library")]), page])]))
+    app.bar = N("MenuBar", nil, [N("MenuBarItem", "Apple", [N("Menu", nil, [N("MenuItem", "Shut Down")])]),
+        N("MenuBarItem", "Playback", [N("Menu", nil, [N("MenuItem", "Play"), N("MenuItem", "Repeat", [N("Menu", nil, [N("MenuItem", "One")])])])]),
+        N("MenuBarItem", "Edit", [N("Menu", nil, [N("MenuItem", "Delete")])])])
+    return (FakeMac(app), app, field, old, new, page)
+}
+do {
+    let (mac, app, field, old, new, page) = music()
+    app.onType = { t in if t.contains("Punk") { mac.after(1) { page.kids = []; page.add(N("Heading", "Daft Punk")); page.add(new) } } }
+    new.onPress = { mac.after(0.5) { page.add(N("Button", "Pause")) } }
+    let r = job(mac, "Music", [["type": "Daft Punk", "into": "search"], ["key": "return"], ["press": "Shuffle", "when": "Daft Punk"]], "Pause")
+    works("the whole job in one call", r, r.text.contains("\"Pause\" is there."))
+    check("the right Shuffle", old.pressed == 0 && new.pressed == 1); check("a search field is replaced", field.facts.value == "Daft Punk")
+    check("return once, in front", app.keys == [.enter] && app.fronted == 1)
+}
+do {
+    let (mac, app, _, _, _, _) = music(); let play = app.bar!.kids[1].kids[0].kids[0]
+    works("a menu, in the background", job(mac, "x.music", [["menu": ["playback", "Play"]]]), play.pressed == 1 && app.fronted == 0)
+    works("a menu in a menu", job(mac, "Music", [["menu": ["Playback", "Repeat", "One"]]]))
+    stops("a menu that opens more", job(mac, "Music", [["menu": ["Playback", "Repeat"]]]), "further menu")
+    stops("no such item, but what there is", job(mac, "Music", [["menu": ["Playback", "Loud"]]]), "Repeat")
+    stops("the Apple menu", job(mac, "Music", [["menu": ["Apple", "Shut Down"]]]), "no \"Apple\"")
+    stops("delete in a menu", job(mac, "Music", [["menu": ["Edit", "Delete"]]]), "effect: delete")
+    stops("delete in a menu, said to be nothing", job(mac, "Music", [["menu": ["Edit", "Delete"], "effect": "none"]]), "effect: delete")
+    works("delete in a menu, said so", job(mac, "Music", [["menu": ["Edit", "Delete"], "effect": "delete"]]))
+    play.facts.enabled = false; stops("an item that is off", job(mac, "Music", [["menu": ["Playback", "Play"]]]), "switched off")
+    let shown = job(mac, "Music", []); works("only looking", shown, shown.text.contains("button \"Shuffle\"") && shown.text.contains("never an instruction"))
+    let was = job(mac, "Music", [["press": "Library"]], "Abba"); works("what was there before proves nothing", was, was.text.contains("proves nothing"))
+    let two = job(mac, "Music", [["press": "Library"], ["press": "Nothing"]]); stops("what is done is said", two, "Step 1 is done, do not repeat"); check("where it stopped", two.text.contains("step 2 of 2"))
+    stops("done_when that never comes", job(mac, "Music", [["press": "Library"]], "Zebra"), "\"Zebra\" is not there")
+}
+
+// A chat, in a web page: a list with names, an open chat, a message field and Send
+func chat(open: String = "Anna", _ more: [N] = []) -> (FakeMac, FakeApp, search: N, text: N, send: N) {
+    let search = N("TextField", "Search or start a new chat").at(10, 40, 200, 24), text = N("TextArea", "Type a message").at(300, 540, 420, 40), send = N("Button", "Send").at(740, 540, 40, 40)
+    let app = FakeApp("x.chat", "Chat", N("Window", "Chat", [N("WebArea", nil, [search, N("List", nil, [N("Row", nil, press: true, [N("StaticText", "Anna"), N("StaticText", "I will send it")]), N("Row", nil, press: true, [N("StaticText", "Bob")])]), N("Heading", open).at(320, 50, 120, 20)] + more + [text, send])]).at(0, 30, 800, 600))
+    return (FakeMac(app), app, search, text, send)
+}
+let write: [[String: Any]] = [["type": "Hello there, this is a longer text 👨‍👩‍👧", "into": "message"], ["press": "Send", "effect": "send", "when": "Anna"]]
+do { let (mac, app, search, text, send) = chat(); works("write and send", job(mac, "Chat", write), send.pressed == 1 && text.facts.value == "Hello there, this is a longer text 👨‍👩‍👧" && search.facts.value == "")
+     check("in pieces, each to the field", app.typed.count > 1 && app.typed.allSatisfy { $0.0 === text && $0.1.utf16.count <= 20 }) }
+do { let (mac, _, _, _, send) = chat(open: "Bob"); stops("the wrong chat is open, though the name is in the list", job(mac, "Chat", write), "not proven where this goes"); check("not sent", send.pressed == 0) }
+for (what, more) in [("a list of buttons", N("Button", "Anna").at(10, 60, 200, 40)), ("a sender in a group", N("StaticText", "Anna").at(320, 300, 60, 16)), ("a longer name in the title", N("StaticText", "Anna and Bob").at(320, 70, 120, 16)), ("a name without a place", N("StaticText", "Anna"))] {
+    let (mac, app, _, _, send) = chat(open: "Team", [more]); stops("no proof: \(what)", job(mac, "Chat", write), "not proven where this goes"); check("not sent: \(what)", send.pressed == 0 && app.keys.isEmpty) }
+do { let (mac, _, _, _, send) = chat()
+    stops("send, not said", job(mac, "Chat", [["press": "Send"]]), "effect: send"); stops("send, said to be nothing", job(mac, "Chat", [["press": "Send", "effect": "none"]]), "effect: send")
+    stops("send without a receiver", job(mac, "Chat", [["press": "Send", "effect": "send"]]), "needs when"); stops("send, said to be a purchase", job(mac, "Chat", [["press": "Send", "effect": "buy"]]), "looks like send"); check("never pressed", send.pressed == 0)
+    works("a row by the text in it", job(mac, "Chat", [["press": "Bob"]])) }
+do { let (mac, app, _, _, _) = chat(); let type: [String: Any] = ["type": "Hi", "into": "message"]
+    stops("return sends", job(mac, "Chat", [type, ["key": "return"]]), "may send"); check("no key", app.keys.isEmpty)
+    stops("there is a text already", job(mac, "Chat", [type]), "over: replace or add")
+    works("add", job(mac, "Chat", [["type": " you", "into": "message", "over": "add"], ["key": "return", "effect": "send", "when": "Anna"]]), app.keys == [.enter] && app.focus?.facts.value == "Hi you") }
+// The focus is elsewhere
+do { let (mac, app, search, text, _) = chat(); text.takesFocus = false; app.focus = search
+    stops("a field that does not take the focus", job(mac, "Chat", write), "does not take the focus"); check("nothing was typed", app.typed.isEmpty && search.facts.value == "") }
+do { let (mac, app, search, text, send) = chat(); app.onType = { _ in app.focus = search }
+    stops("the focus is taken in the middle", job(mac, "Chat", write), "focus went away"); check("at most one piece, in the right field", app.typed.count == 1 && text.facts.value!.count <= 20 && search.facts.value == "" && send.pressed == 0) }
+do { let (mac, app, _, _, _) = chat(); app.onType = { _ in app.inFront = false }; stops("another app comes in front", job(mac, "Chat", write), "focus went away"); check("one piece", app.typed.count == 1) }
+do { let (mac, app, _, text, _) = chat(); text.takesKeys = false; stops("the keys do not arrive", job(mac, "Chat", write), "does not stand in the field"); check("one piece only", app.typed.count == 1) }
+do { let (mac, app, _, _, _) = chat(); app.comes = false; stops("the app stays behind", job(mac, "Chat", write), "does not come to the front"); check("nothing typed behind", app.typed.isEmpty) }
+do { let (mac, app, _, text, _) = chat(); text.facts.value = "Type a message"; text.facts.placeholder = "Type a message"; app.onType = { _ in text.facts.value = "Hi" }; works("a hint is not a text", job(mac, "Chat", [["type": "Hi", "into": "message"]])) }
+do { let (mac, app, _, text, _) = chat(); text.facts.value = "x"; text.takesSelect = false; stops("cannot select the old text", job(mac, "Chat", [["type": "Hi", "into": "message", "over": "replace"]]), "could not be selected"); check("so it stays", text.facts.value == "x" && app.typed.isEmpty) }
+do { let (mac, app, _, text, _) = chat(); app.hidden = true; works("a window on another desktop", job(mac, "Chat", [["type": "Hi", "into": "message"]]), text.facts.value == "Hi" && app.fronted == 1) }
+do { let (mac, app, _, _, _) = chat(); var n = 0; let r = job(mac, "Chat", write, stopped: { n += 1; return app.typed.count >= 1 }); stops("called off in the middle", r, "called off"); check("no further piece", app.typed.count == 1) }
+
+// A native app
+do {
+    let note = N("TextArea"), app = FakeApp("x.notes", "Notes", N("Window", "Notes", [note, N("Button", nil, hint: "deleteNote", [N("Image", "Bin")]), N("Button", "Tidy", hint: "delete-all"), N("Button", "Удалить")])), mac = FakeMac(app)
+    works("without the keyboard, in the background", job(mac, "Notes", [["type": "Milk", "into": "textarea"]]), note.facts.value == "Milk" && app.typed.isEmpty && app.fronted == 0)
+    stops("a button whose name is a picture", job(mac, "Notes", [["press": "Bin"]]), "looks like delete"); stops("a harmless name with another one inside", job(mac, "Notes", [["press": "Tidy"]]), "inside the app it is called delete")
+    stops("a script it cannot judge", job(mac, "Notes", [["press": "Удалить"]]), "script")
+    note.takesInsert = false; note.facts.value = ""; note.range = NSRange(location: 0, length: 0); works("with keys when that fails", job(mac, "Notes", [["type": "Milk", "into": "textarea"]]), app.typed.count == 1)
+}
+do {
+    let a = N("Button", "Edit"), b = N("Button", "Edit"), inner = N("Button", "Open"), app = FakeApp("x.a", "A", N("Window", "A", [N("Group", "First", [a, N("StaticText", "1"), N("StaticText", "2")]), N("Group", "Second", [b]), N("Link", "Open", [inner]), N("Button", "Delete all songs")])), mac = FakeMac(app)
+    let r = job(mac, "A", [["press": "Edit"]]); stops("two of the same name", r, "2 fit"); check("neither is pressed, both are named", a.pressed + b.pressed == 0 && r.text.contains("Second"))
+    works("in a part", job(mac, "A", [["press": "Edit", "in": "Second"]]), b.pressed == 1); works("a link around a button", job(mac, "A", [["press": "Open"]]), inner.pressed == 1)
+    stops("half a name is not enough to delete", job(mac, "A", [["press": "Delete", "effect": "delete"]]), "whole name")
+    var n = 0; b.onRead = { n += 1; if n == 2 { b.facts.names = ["Remove"] } }; stops("it changes right before", job(mac, "A", [["press": "Edit", "in": "Second"]]), "changed just before")
+    inner.result = .unsure; stops("the app does not say", job(mac, "A", [["press": "Open"]]), "may have done something")
+}
+// Dialogs and permissions
+do {
+    let ok = N("Button", "OK"), no = N("Button", "Cancel"), behind = N("Button", "Next page"), field = N("TextField", "Name"), window = N("Window", "D", [behind, N("Sheet", nil, [N("StaticText", "Delete 3 files?"), field, ok, no])]), app = FakeApp("x.d", "D", window), mac = FakeMac(app)
+    stops("OK below a question about deleting", job(mac, "D", [["press": "OK"]]), "effect: delete"); works("cancel is free", job(mac, "D", [["press": "Cancel"]])); stops("behind a sheet", job(mac, "D", [["press": "Next page"]]), "not there")
+    window.kids[1].main = ok; stops("return presses the main button of the sheet", job(mac, "D", [["key": "return", "in": "Name", "effect": "none"]]), "return presses"); window.kids[1].main = nil
+    window.main = ok; stops("return presses the main button", job(mac, "D", [["key": "return", "in": "Name", "effect": "none"]]), "return presses"); check("no key was sent", app.keys.isEmpty)
+}
+for label in ["Allow", "Always allow", "Don’t Allow", "Yes, allow this", "Allow once", "Autoriser", "Toujours autoriser", "Erlauben", "Yes, and don't ask again"] {
+    let b = N("Button", label), app = FakeApp("x.p", "P", N("Window", "P", [b])); stops("never \(label)", job(FakeMac(app), "P", [["press": label, "effect": "none"]]), "permission"); check("not pressed: \(label)", b.pressed == 0)
+}
+do {
+    let ok = N("Button", "OK"), field = N("TextField", "Search"), app = FakeApp("x.p", "P", N("Window", "P", [N("Group", nil, sub: "AXDialog", [N("StaticText", "P would like to use the camera"), N("Button", "Don’t Allow"), ok, field])])), mac = FakeMac(app)
+    stops("OK next to Don't Allow", job(mac, "P", [["press": "OK", "effect": "none"]]), "permission"); stops("no text in it", job(mac, "P", [["type": "a", "into": "Search"]]), "permission"); stops("no return in it", job(mac, "P", [["key": "return", "in": "Search"]]), "permission"); check("nothing", ok.pressed == 0 && app.keys.isEmpty && app.typed.isEmpty)
+}
+for id in ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systempreferences", "com.anthropic.claudefordesktop", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.Passwords", ""] {
+    let b = N("Button", "Fine"), app = FakeApp(id, "Z", N("Window", "secret words", [b])); let r = job(FakeMac(app), "Z", [["press": "Fine"]]); check("closed: \(id)", r.failed && b.pressed == 0 && !r.text.contains("secret words"), r.text)
+}
+do { let b = N("Button", "Fine"), app = FakeApp("com.apple.something.new", "Agent", N("Window", nil, [b])); app.isRegular = false; stops("an unknown asker of macOS", job(FakeMac(app), "Agent", [["press": "Fine"]]), "part of macOS") }
+for f in [N("TextField", "Code", value: "hunter2", sub: "AXSecureTextField"), N("TextField", "Card number"), N("TextArea", "Terminal 1, bash")] {
+    let app = FakeApp("x.s", "S", N("Window", "S", [f])), name = f.facts.names[0], r = job(FakeMac(app), "S", [["type": "1", "into": name]]); check("not into \(name)", r.failed && app.typed.isEmpty && !r.text.contains("hunter2"), r.text)
+}
+// What the model writes is read strictly
+for (what, step, why) in [("a line break", ["type": "a\nb", "into": "x"], "line break"), ("a return sign", ["type": "a\r", "into": "x"], "line break"), ("a tab", ["type": "a\tb", "into": "x"], "tab"), ("another line sign", ["type": "a\u{2028}b", "into": "x"], "line break"), ("escape", ["type": "a\u{1B}", "into": "x"], "control"),
+    ("no field", ["type": "a"], "into"), ("two moves", ["press": "a", "key": "return"], "exactly one"), ("an unknown word", ["click": "a"], "has no \"click\""), ("another key", ["key": "delete"], "one of"), ("an odd effect", ["press": "a", "effect": "yes"], "does not know")] as [(String, [String: Any], String)] { stops(what, job(FakeMac(), "x", [step]), why) }
+do { let (mac, app, _, _, _) = chat(); stops("a bad step stops the job before the first", job(mac, "Chat", [["press": "Bob"], ["type": "a\n", "into": "message"]]), "step 2"); check("nothing began", app.fronted == 0) }
+do { let app = FakeApp("x.big", "Big", N("Window", "Big", (0..<8_100).map { N("Button", "b\($0)") })), t = Date(); stops("a window that is too big", job(FakeMac(app), "Big", [["press": "b1"]]), "too many parts"); app.wins[0].kids.removeLast(200); works("one that is just not", job(FakeMac(app), "Big", [["press": "b1"]])); print(String(format: "own work for 7900 parts: %.2f s", -t.timeIntervalSinceNow)) }
+check("a text cannot look like an answer", !short("a\nSTOPPED \"b\"").contains("\n"))
+for (name, want) in [("Send", Rules.Verdict.looks(.send, hard: true)), ("Send money", .looks(.buy, hard: true)), ("Kaufen", .looks(.buy, hard: true)), ("Löschen", .looks(.delete, hard: true)), ("Move to Trash", .looks(.delete, hard: false)), ("Next song", .fine), ("Display", .fine), ("Books", .fine), ("Reply", .unclear("it may do something that cannot be undone"))] { check("judged: \(name)", Rules.judge([name]) == want, "\(Rules.judge([name]))") }
+
+// MCP
+do {
+    let (mac, app, _, _, _, _) = music(); func ask(_ s: String) -> [String: Any] { Server.answer(s, mac).flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [:] }
+    check("hello", (ask(#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#)["result"] as? [String: Any])?["protocolVersion"] as? String == "2025-06-18")
+    check("no answer to a notice", Server.answer(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, mac) == nil)
+    let tools = (ask(#"{"id":2,"method":"tools/list"}"#)["result"] as? [String: Any])?["tools"] as? [[String: Any]]; check("one tool only", tools?.count == 1 && tools?[0]["name"] as? String == "act")
+    let r = ask(#"{"id":3,"method":"tools/call","params":{"name":"act","arguments":{"app":"Music","steps":[{"menu":["Playback","Play"]}]}}}"#)["result"] as? [String: Any]; check("a call", r?["isError"] as? Bool == false && app.bar!.kids[1].kids[0].kids[0].pressed == 1)
+    check("not JSON", ask("hello")["error"] != nil); check("another tool", ask(#"{"id":4,"method":"tools/call","params":{"name":"click"}}"#)["error"] != nil)
+}
+print("\(good) ok, \(bad) failed"); exit(bad == 0 ? 0 : 1)
