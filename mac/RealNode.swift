@@ -51,6 +51,12 @@ final class RealNode: Node {
         return error == .success ? .yes : [.cannotComplete, .failure].contains(error) ? .unsure : .no
     }
 
+    func showMenu() -> Pressed {
+        guard actions.contains(kAXShowMenuAction) else { return .no }
+        return AXUIElementPerformAction(it, kAXShowMenuAction as CFString) == .success ? .yes : .unsure
+    }
+    func reveal() { AXUIElementPerformAction(it, "AXScrollToVisible" as CFString) }
+
     func focus() { AXUIElementSetAttributeValue(it, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
     func select(_ range: NSRange) -> Bool {
         var new = CFRange(location: range.location, length: range.length), now = CFRange()

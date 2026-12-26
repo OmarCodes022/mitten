@@ -41,7 +41,7 @@ final class Seen {
         let inside = below.filter { !$0.facts.isField }.flatMap(\.facts.names)
         return inside.isEmpty ? [] : [inside.joined(separator: " ")]
     }
-    var asksPermission: Bool { all.contains { Facts.controls.contains($0.facts.role) && Rules.answersPermission($0.names) } }
+    var asksPermission: Bool { all.contains { Facts.controls.contains($0.facts.role) && Rules.answersPermission($0.names) && !Rules.isPlainSwitch($0.facts) } }
 
     /// Where a text can be read, outside of fields, because there it may just have been typed.
     func shows(_ text: String) -> Bool { !places(text).isEmpty }

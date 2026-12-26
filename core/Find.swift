@@ -17,6 +17,11 @@ enum Find {
         }
     }
 
+    /// Anything that has the name, for a right click or to drag it.
+    static func thing(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
+        try best(tree, name, inside) { $0.facts.isField || $0.up == nil ? nil : $0 }
+    }
+
     /// Chrome lists each of its tabs three times. The same thing at the same place is one thing.
     private static func isOne(_ a: Seen, _ b: Seen) -> Bool {
         a === b || a.node.isSame(b.node) || (a.line == b.line && a.node.frame().map { $0 == b.node.frame() } ?? false)

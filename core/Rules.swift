@@ -11,8 +11,22 @@ enum Rules {
         "com.apple.loginwindow", "com.apple.localauthentication", "com.anthropic.",
     ]
     nonisolated(unsafe) static var closedByHost: [String] = []  // set once at the start, see Options
+    /// Pages of the System Settings that give nobody more than they had. In English, French and German: a page with another name stays locked.
+    private static let harmless = Set(("appearance,wallpaper,screen saver,displays,sound,keyboard,mouse,trackpad,desktop dock,control center,menu bar,battery,energy,spotlight,focus,"
+        + "apparence,fond decran,economiseur decran,moniteurs,son,clavier,souris,bureau et dock,centre de controle,barre des menus,batterie,energie,concentration,"
+        + "erscheinungsbild,hintergrundbild,bildschirmschoner,ton,tastatur,maus,schreibtisch dock,kontrollzentrum,menuleiste,energie sparen,fokus").split(separator: ",").map { words(String($0)).joined(separator: " ") })
+    private static func isSettings(_ app: Program) -> Bool { app.id.lowercased() == "com.apple.systempreferences" }
+    /// Asked again for each step, because the page may have changed. A window over it, or a field for a password, asks for more than a setting.
+    static func isHarmless(_ app: Program) -> Bool {
+        guard isSettings(app), let windows = try? app.windows(), windows.count == 1, let tree = try? Seen.read(windows[0]) else { return false }
+        return tree.facts.names.contains { harmless.contains(words($0).joined(separator: " ")) } && !tree.asksPermission && !tree.all.contains { $0.facts.isDialog || $0.facts.role == "AXSheet" || $0.facts.isField && isSecret($0.facts) }  // the list of pages has one called "Touch ID & Password"
+    }
+
     /// Why nothing is pressed or typed there. Reading is always fine.
     static func locks(_ app: Program) -> String? {
+        if isSettings(app) {
+            return isHarmless(app) ? nil : "\(app.name) can be read, but on this page only the user presses something. Free are pages like Appearance, Wallpaper, Displays, Sound, Keyboard, Trackpad, Desktop & Dock and Battery: open the page with a command, for example open x-apple.systempreferences:com.apple.Sound-Settings.extension"
+        }
         let id = app.id.lowercased()
         guard !id.isEmpty else { return "This app has no id, so it cannot be told what it is." }
         if closedByHost.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool by the app that started it." }
@@ -32,6 +46,16 @@ enum Rules {
     static func answersPermission(_ names: [String]) -> Bool {
         names.map(words).contains { w in w.prefix(3).contains(where: allow.contains) || bypass.contains { w.place(of: $0) != nil } }
     }
+
+    /// A setting of an app that happens to be called "Allow ...", like direct messages. Not one that lets somebody get at something.
+    static func isPlainSwitch(_ f: Facts) -> Bool {
+        (["AXCheckBox", "AXSwitch", "AXToggle"].contains(f.role) || f.subrole == "AXSwitch") && !f.names.isEmpty && !f.names.map(words).contains { w in
+            bypass.contains { w.place(of: $0) != nil } || w.contains { gives.contains($0) || $0.hasPrefix("permission") || $0.hasPrefix("extension") }
+        }
+    }
+    private static let gives = Set(("access accessibility camera cameras microphone mic location contacts calendar calendars photos screen record recording files folder folders disk keychain password passwords admin administrator root remote remotely control install "
+        + "installation unknown untrusted unsigned developer debugging scripts script applescript automation events terminal commands command execute run bluetooth network incoming connections sharing login unlock payment payments purchase purchases tracking website websites site sites sign apps app "
+        + "acces lacces dacces lecran lordinateur camera micro position contacts ecran fichiers dossiers disque mot passe distance controle installer script connexion reseau zugriff kamera mikrofon standort kontakte bildschirm dateien ordner kennwort fernzugriff steuern installieren skripte netzwerk").split(separator: " ").map(String.init))
 
     // The worst first. English, French, German, Spanish, Italian, Dutch and Portuguese.
     private static let risky: [(Effect, [[String]])] = [

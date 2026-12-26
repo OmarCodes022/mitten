@@ -85,10 +85,50 @@ final class RealProgram: Program {
 
     func key(_ key: Key) { post([.enter: 36, .escape: 53, .up: 126, .down: 125, .left: 123, .right: 124][key]!, nil) }
     func type(_ text: String) { post(0, Array(text.utf16)) }
-    private func post(_ code: CGKeyCode, _ text: [UniChar]?) {
+    func softReturn() { post(36, nil, .maskShift) }
+
+    func menus() -> [Node] { top.elements(kAXChildrenAttribute).filter { $0.get(kAXRoleAttribute) as? String == kAXMenuRole }.map(RealNode.init) }
+    func at(_ place: CGPoint) -> Node? {
+        var found: AXUIElement?, pid: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(place.x), Float(place.y), &found) == .success, let found, AXUIElementGetPid(found, &pid) == .success, pid == app.processIdentifier else { return nil }
+        return RealNode(found)
+    }
+    /// Programs only listen to the one mouse there is for these. So it goes there for a moment, and back to where the user had it.
+    private func borrow(_ work: (_ mouse: (CGEventType, CGPoint, CGMouseButton) -> Void) -> Void) {
+        let was = CGEvent(source: nil)?.location
+        func mouse(_ kind: CGEventType, _ place: CGPoint, _ button: CGMouseButton) {
+            CGEvent(mouseEventSource: keys, mouseType: kind, mouseCursorPosition: place, mouseButton: button)?.post(tap: .cghidEventTap)
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        work(mouse)
+        if let was { mouse(.mouseMoved, was, .left) }
+    }
+    func rightClick(_ place: CGPoint) {
+        borrow { mouse in mouse(.mouseMoved, place, .left); mouse(.rightMouseDown, place, .right); mouse(.rightMouseUp, place, .right) }
+    }
+    func scroll(_ way: Way, _ place: CGPoint) {
+        let step: Int32 = 60, (y, x): (Int32, Int32) = switch way { case .up: (step, 0); case .down: (-step, 0); case .left: (0, step); case .right: (0, -step) }
+        borrow { mouse in
+            mouse(.mouseMoved, place, .left)
+            for _ in 0..<5 {
+                CGEvent(scrollWheelEvent2Source: keys, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)?.post(tap: .cghidEventTap)
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
+    }
+    func drag(_ from: CGPoint, _ to: CGPoint) {
+        borrow { mouse in
+            mouse(.mouseMoved, from, .left); mouse(.leftMouseDown, from, .left)
+            Thread.sleep(forTimeInterval: 0.12)
+            for n in 1...16 { let part = Double(n) / 16; mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part), .left) }
+            Thread.sleep(forTimeInterval: 0.15)
+            mouse(.leftMouseUp, to, .left)
+        }
+    }
+    private func post(_ code: CGKeyCode, _ text: [UniChar]?, _ flags: CGEventFlags = []) {
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: keys, virtualKey: code, keyDown: down) else { return }
-            event.flags = []
+            event.flags = flags
             if let text { event.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text) }
             event.postToPid(app.processIdentifier)
         }

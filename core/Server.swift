@@ -11,7 +11,10 @@ enum Server {
         A step is one of:
         {"menu": ["Playback", "Pause"]} , best when there is one, works in the background.
         {"press": "Shuffle"} a button, link, row, tab or switch.
-        {"type": "Daft Punk", "into": "Search"} one line of text into a field. over: "replace" or "add" when there is text in it already.
+        {"type": "Daft Punk", "into": "Search"} text into a field. \\n is a new line and sends nothing. over: "replace" or "add" when there is text in it already.
+        {"right_press": "Song"} opens its menu. Then press what is in it.
+        {"scroll": "down"} also up, left, right. times: how often, half a page each. in: the part of the window. Most things can be pressed without scrolling to them.
+        {"drag": "Song", "to": "Playlist"} by the names of both. It uses the user's mouse for a moment.
         {"key": "return"} to the field of the type step before, or in: the name of a field. Also escape, up, down, left, right.
         More for each step: when: a text that has to be on the screen first, use it after each change of page, since a button of the same name may \
         still be there from the old one. in: the name of the part of the window to look in. effect: "send", "buy" or "delete", only when the user \
@@ -26,7 +29,8 @@ enum Server {
          "inputSchema": ["type": "object", "additionalProperties": false, "required": ["steps"], "properties": [
             "app": ["type": "string", "description": "Name or bundle id of the running app. Leave it out to see the whole screen"],
             "steps": ["type": "array", "maxItems": 20, "items": ["type": "object", "additionalProperties": false, "properties": [
-                "menu": ["type": "array", "items": string, "minItems": 2], "press": string, "type": string, "into": string,
+                "menu": ["type": "array", "items": string, "minItems": 2], "press": string, "right_press": string, "type": string, "into": string, "drag": string, "to": string,
+                "scroll": ["type": "string", "enum": Way.allCases.map(\.rawValue)], "times": ["type": "integer", "minimum": 1, "maximum": 20],
                 "key": ["type": "string", "enum": Key.allCases.map(\.rawValue)], "in": string, "when": string,
                 "effect": ["type": "string", "enum": Effect.allCases.map(\.rawValue)], "over": ["type": "string", "enum": ["replace", "add"]]] as [String: Any]] as [String: Any]] as [String: Any],
             "done_when": string] as [String: Any]] as [String: Any]]
@@ -39,7 +43,7 @@ enum Server {
         let params = ask["params"] as? [String: Any] ?? [:]
         switch method {
         case "initialize":
-            return pack(["id": id, "result": ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()], "serverInfo": ["name": "mitten", "version": "1.0"]] as [String: Any]])
+            return pack(["id": id, "result": ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()], "serverInfo": ["name": "mitten", "version": "1.1"]] as [String: Any]])
         case "ping": return pack(["id": id, "result": [String: Any]()])
         case "tools/list": return pack(["id": id, "result": ["tools": [tool]]])
         case "tools/call":

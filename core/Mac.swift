@@ -21,6 +21,12 @@ protocol Program: AnyObject {
     func bringToFront()
     func key(_ key: Key)
     func type(_ text: String)     // as key events, to this program only
+    func softReturn()             // a new line that sends nothing
+    func menus() -> [Node]        // what a right click has opened
+    func at(_ place: CGPoint) -> Node?  // what lies there on the screen, if it belongs to this program
+    func rightClick(_ place: CGPoint)
+    func scroll(_ way: Way, _ place: CGPoint)     // about half a page
+    func drag(_ from: CGPoint, _ to: CGPoint)     // with the mouse of the user, which goes back afterwards
 }
 
 protocol Node: AnyObject {
@@ -30,6 +36,8 @@ protocol Node: AnyObject {
     func parent() -> Node?
     func canPress() -> Bool
     func press() -> Pressed
+    func showMenu() -> Pressed
+    func reveal()                 // scrolls it into sight, where the app can do that
     func focus()
     func select(_ range: NSRange) -> Bool  // true when it reads back as asked
     func insert(_ text: String) -> Bool    // over the selection, without the keyboard
@@ -38,6 +46,7 @@ protocol Node: AnyObject {
 }
 
 enum Pressed { case yes, no, unsure }
+enum Way: String, CaseIterable { case up, down, left, right }
 enum Key: String, CaseIterable { case enter = "return", escape, up, down, left, right }
 
 struct Facts: Equatable {
