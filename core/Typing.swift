@@ -7,8 +7,8 @@ extension Act {
     func type(_ text: String, _ field: Seen, _ tree: Seen, _ over: Job.Over?) throws {
         let facts = field.facts, name = field.line
         if Rules.isSecret(facts) { throw Stop(why: "\(short(name)) is for a secret, and those only the user types") }
-        if Rules.runsCommands(facts) { throw Stop(why: "\(short(name)) runs commands") }
         if tree.asksPermission { throw Stop(why: "the window asks for a permission. Only the user answers that") }
+        if Rules.isTerminal(app, facts) { return try typeInTerminal(text, field.node, facts) }
         let old = facts.text
         let replaces = over == .replace || (over == nil && Rules.isSearch(facts))
         if !old.isEmpty, over == nil, !replaces { throw Stop(why: "there is text in it already. Say over: replace or add") }
@@ -44,6 +44,24 @@ extension Act {
         }
     }
 
+    /// All that was ever written stands in the field of a terminal, so there is nothing to select or replace.
+    private func typeInTerminal(_ text: String, _ node: Node, _ facts: Facts) throws {
+        try asksNothing(facts)
+        typedIn = node
+        try front(); try focus(node)
+        for part in Self.pieces(text) {
+            try goOn()
+            guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away while typing") }
+            began = true
+            app.type(part)
+        }
+        guard try until(most: 1.5, { try node.read()?.facts.text.contains(text) ?? false }) else { throw Stop(why: "what was typed does not stand in the terminal") }
+    }
+    private func asksNothing(_ facts: Facts) throws {
+        if facts.text.isEmpty { throw Stop(why: "what stands in this terminal cannot be read, so nobody knows what a key would answer. Use a command instead") }
+        if Rules.asksInTerminal(facts.text) { throw Stop(why: "a program in this terminal asks for a permission or a password. Only the user answers that") }
+    }
+
     static func pieces(_ text: String) -> [String] {
         text.reduce(into: [String]()) { all, letter in
             if let last = all.last, last.utf16.count + String(letter).utf16.count <= piece { all[all.count - 1].append(letter) } else { all.append(String(letter)) }
@@ -65,7 +83,8 @@ extension Act {
         let (all, node) = try holder(step)
         guard let seen = all.flatMap(\.all).first(where: { $0.node.isSame(node) }), let tree = all.first(where: { t in t === seen || seen.ups.contains { $0 === t } }) else { throw Stop(why: "the field is gone") }
         let facts = seen.facts
-        if Rules.isSecret(facts) || Rules.runsCommands(facts) { throw Stop(why: "no keys go to \(short(seen.line))") }
+        if Rules.isSecret(facts) { throw Stop(why: "no keys go to \(short(seen.line))") }
+        if Rules.isTerminal(app, facts) { try asksNothing(facts) }
         if tree.asksPermission { throw Stop(why: "the window asks for a permission. Only the user answers that") }
         if key == .enter {
             // It presses the main button of the sheet or window too.

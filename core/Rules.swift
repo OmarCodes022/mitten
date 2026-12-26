@@ -4,24 +4,27 @@ enum Effect: String, CaseIterable { case none, send, buy, delete }
 
 /// What is never touched, and what is only pressed when the step says so.
 enum Rules {
-    // Windows in which macOS or a Claude app asks for a permission, places where typing means running commands, and passwords.
-    private static let closed = [
+    // Where somebody has to say yes: the windows in which macOS or a Claude app asks for a permission, and the settings of macOS. They can be read
+    // like everything else, but only a person presses there. Otherwise a program could give itself more than it was given.
+    private static let asking = [
         "com.apple.usernotificationcenter", "com.apple.securityagent", "com.apple.accessibility.", "com.apple.coreservices.uiagent", "com.apple.systempreferences",
         "com.apple.loginwindow", "com.apple.localauthentication", "com.anthropic.",
-        "com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.", "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm", "co.zeit.hyper",
-        "com.microsoft.vscode", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.", "com.jetbrains.", "com.apple.dt.xcode", "com.sublimetext.",
-        "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
-        "com.apple.passwords", "com.apple.keychainaccess", "com.1password.", "com.agilebits.", "com.bitwarden.", "com.dashlane.", "com.lastpass.",
     ]
     nonisolated(unsafe) static var closedByHost: [String] = []  // set once at the start, see Options
-    static func refuses(_ app: Program) -> String? {
+    /// Why nothing is pressed or typed there. Reading is always fine.
+    static func locks(_ app: Program) -> String? {
         let id = app.id.lowercased()
         guard !id.isEmpty else { return "This app has no id, so it cannot be told what it is." }
-        if closed.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool: permission windows, Claude's own apps, terminals, code editors, System Settings and passwords are the user's alone." }
         if closedByHost.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool by the app that started it." }
-        if id.hasPrefix("com.apple."), !app.isRegular { return "\(app.name) is a part of macOS that asks the user things. Only the user answers it." }
+        if asking.contains(where: { id.hasPrefix($0) }) || id.hasPrefix("com.apple.") && !app.isRegular { return "\(app.name) can be read, but only the user presses something there: it asks for a yes, or decides what programs may do. Tell them what it says" }
         return nil
     }
+
+    private static let terminals = ["com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.", "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm", "co.zeit.hyper"]
+    static func isTerminal(_ app: Program, _ f: Facts) -> Bool { terminals.contains { app.id.lowercased().hasPrefix($0) } || f.names.flatMap(words).contains { ["terminal", "console", "shell"].contains($0) } }
+    private static let questions = ["do you want to", "yes, and don", "yes, allow", "esc to cancel", "password:", "passphrase", "password for"]
+    /// A program in a terminal asks for a permission or a password in plain text, and any key may be the answer.
+    static func asksInTerminal(_ text: String) -> Bool { let end = text.suffix(700).lowercased(); return questions.contains { end.contains($0) } }
 
     private static let allow: Set = Set("allow allows approve authorize authorise grant autoriser autorise approuver erlauben zulassen genehmigen permitir autorizar aprobar consenti consentire autorizza toestaan goedkeuren 允许 許可 허용 разрешить".split(separator: " ").map { words(String($0)).joined() })
     private static let bypass = ["dont ask again", "bypass permissions", "sta toe", "ne plus demander"].map(words)
@@ -75,8 +78,6 @@ enum Rules {
 
     private static let secret = "password,passcode,passwort,mot de passe,contrasena,wachtwoord,pin code,cvv,cvc,security code,card number,numero de carte,kartennummer,one time code,verification code,iban,api key,seed phrase".split(separator: ",").map { words(String($0)) }
     static func isSecret(_ f: Facts) -> Bool { f.isSecret || (f.names + [f.placeholder ?? ""]).map(words).contains { w in secret.contains { w.place(of: $0) != nil } } }
-    private static let runs = ["terminal", "console", "shell"]
-    static func runsCommands(_ f: Facts) -> Bool { f.names.flatMap(words).contains(where: runs.contains) }
     private static let search = Set("search find filter suche suchen recherche rechercher chercher buscar busqueda cerca ricerca zoeken pesquisar address url".split(separator: " ").map(String.init))
     static func isSearch(_ f: Facts) -> Bool {
         f.subrole == "AXSearchField" || f.role == "AXSearchField" || (f.names + [f.placeholder ?? ""]).contains { words($0).prefix(2).contains(where: search.contains) }
