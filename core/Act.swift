@@ -56,7 +56,13 @@ final class Act {
     }
     /// Every window anew, the one with the focus first. Of a window with a sheet only the sheet.
     func trees() throws -> [Seen] {
-        roots = try app.windows().compactMap { try Seen.read($0) }
+    /// An app that builds a page may not answer for a moment. Reading changes nothing, so it is asked again.
+        for again in 0... {
+            do { roots = try app.windows().compactMap { try Seen.read($0) }; break } catch let stop as Stop where stop.why == Stop.busy && again < 3 {
+                try goOn()
+                mac.sleep(0.4)
+            }
+        }
         return roots.map(\.front)
     }
     func until(most: Double = Act.patience, _ isSo: () throws -> Bool) throws -> Bool {

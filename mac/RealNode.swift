@@ -11,7 +11,7 @@ final class RealNode: Node {
     func read() throws -> (facts: Facts, children: [Node])? {
         var raw: CFArray?
         let error = AXUIElementCopyMultipleAttributeValues(it, Self.asked as CFArray, [], &raw)
-        if error == .cannotComplete { throw Stop(why: "the app does not answer") }
+        if error == .cannotComplete { throw Stop(why: Stop.busy) }
         guard error == .success, let v = raw as? [AnyObject], v.count == Self.asked.count else { return nil }
         func text(_ n: Int) -> String? { (v[n] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         var f = Facts(role: text(0) ?? "", subrole: text(1) ?? "")
