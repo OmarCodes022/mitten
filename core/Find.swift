@@ -5,7 +5,10 @@ enum Find {
     struct Hit { let target: Seen, named: Seen, exact: Bool }
 
     static func field(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
-        try best(tree, name, inside) { $0.facts.isField ? $0 : nil }
+        if let hit = try best(tree, name, inside, { $0.facts.isField ? $0 : nil }) { return hit }
+        // Nothing is called so, but one field says it: an old search still stands in it.
+        let holding = inside == nil ? tree.all.filter { $0.facts.isField && !$0.facts.isSecret && !$0.facts.text.isEmpty && match($0.facts.text, name) == 0 } : []
+        return holding.count == 1 ? Hit(target: holding[0], named: holding[0], exact: false) : nil
     }
     static func pressable(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
         try best(tree, name, inside) { seen in
