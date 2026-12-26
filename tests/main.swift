@@ -90,6 +90,19 @@ do {
     field.busy = { true }; stops("it never answers", job(mac, "Music", [["press": "Shuffle"]]), "does not answer"); check("and nothing more is pressed", old.pressed == 1)
 }
 
+// Discord: an invisible letter stands in the empty message field, and nothing can be selected there
+do {
+    let (mac, app, _, text, send) = chat(); text.facts.value = "\u{FEFF}\n"; text.takesSelect = false; text.range = NSRange(location: 0, length: 2)
+    let r = job(mac, "Chat", [["type": "Hi from Claude!", "into": "message"]]); works("a draft, though something invisible stands there", r, r.text.contains("stands now: \"Hi from Claude!\"") && send.pressed == 0 && app.keys.isEmpty)
+}
+do {
+    let (mac, _, _, text, _) = chat(); text.facts.value = "Type a message \u{FEFF}"; text.range = NSRange(location: 0, length: 16)
+    let r = job(mac, "Chat", [["type": "Hello Anna", "into": "message"]], "Hello Anna"); works("the draft is the proof", r, r.text.contains("done_when asks for"))
+    let (mac2, _, _, old, _) = chat(); old.facts.value = "half a thought"; stops("a real text is never typed over", job(mac2, "Chat", [["type": "Hi", "into": "message"]]), "over: replace or add")
+    let (mac3, _, _, _, _) = chat(); stops("another text is no proof", job(mac3, "Chat", [["type": "Hi", "into": "message"]], "Zebra"), "\"Zebra\" is not there")
+    let (mac4, _, _, _, _) = chat(); stops("a field is not pressed", job(mac4, "Chat", [["press": "Type a message"]]), "use type with into"); check("and that at once", mac4.now < 1)
+}
+
 // Chrome: each tab is listed three times, at the same place. Two tabs with the same name are two.
 do {
     func tab(_ x: Double) -> N { N("RadioButton", "One More Time - YouTube", press: true, value: "0").at(x, 10, 100, 20) }
