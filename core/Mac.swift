@@ -1,0 +1,59 @@
+import CoreGraphics
+import Foundation
+
+/// What the tool needs from a Mac. The real one is in mac/, the pretended one in tests/.
+protocol Mac: AnyObject {
+    func program(_ name: String) throws -> Program
+    var now: Double { get }
+    func sleep(_ seconds: Double)
+}
+
+protocol Program: AnyObject {
+    var id: String { get }        // bundle id
+    var name: String { get }
+    var isRegular: Bool { get }   // has a place in the Dock
+    func windows() throws -> [Node]  // the one with the focus first
+    func menuBar() throws -> Node?
+    func focused() throws -> Node?   // asked anew each time
+    func isFront() -> Bool
+    func bringToFront()
+    func key(_ key: Key)
+    func type(_ text: String)     // as key events, to this program only
+}
+
+protocol Node: AnyObject {
+    /// nil when it is gone. Throws when the app does not answer.
+    func read() throws -> (facts: Facts, children: [Node])?
+    func isSame(_ other: Node) -> Bool
+    func parent() -> Node?
+    func canPress() -> Bool
+    func press() -> Pressed
+    func focus()
+    func select(_ range: NSRange) -> Bool  // true when it reads back as asked
+    func insert(_ text: String) -> Bool    // over the selection, without the keyboard
+    func defaultButton() -> Node?          // of a window
+    func frame() -> CGRect?                // on the screen, from the top
+}
+
+enum Pressed { case yes, no, unsure }
+enum Key: String, CaseIterable { case enter = "return", escape, up, down, left, right }
+
+struct Facts: Equatable {
+    var role = "", subrole = "", names: [String] = [], hints: [String] = []
+    var value: String?, placeholder: String?, enabled = true
+
+    static let fields: Set = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
+    static let content: Set = ["AXLink", "AXRow", "AXCell", "AXStaticText", "AXHeading", "AXImage", "AXGroup", "AXOutlineRow"]
+    static let lists: Set = ["AXList", "AXTable", "AXOutline", "AXRow", "AXCell", "AXGrid", "AXBrowser"]
+    static let controls: Set = ["AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXTab", "AXDisclosureTriangle", "AXSwitch", "AXToggle"]
+    static let dialogs: Set = ["AXSheet", "AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog", "AXApplicationAlert"]
+
+    var isField: Bool { Self.fields.contains(role) }
+    var isSecret: Bool { subrole == "AXSecureTextField" || role == "AXSecureTextField" }
+    var isDialog: Bool { Self.dialogs.contains(role) || Self.dialogs.contains(subrole) }
+    /// What stands in a field. Some web fields give their hint as their value.
+    var text: String { value.map { $0 == placeholder ? "" : $0.trimmingCharacters(in: .newlines) } ?? "" }
+}
+
+/// Why it stopped, in words for the model.
+struct Stop: Error { var why: String; var near: [String] = [] }
