@@ -6,6 +6,7 @@ final class Act {
     var app: Program!
     var typedIn: Node?              // the field of the last type step, for a key after it
     private var roots: [Seen] = []  // keeps what was read alive
+    var searched: [Seen]?           // what stood there when a search was sent off, until its page is there
     private var end = 0.0
     var began = false               // the present step has done something already
 
@@ -55,8 +56,8 @@ final class Act {
         if mac.now > end { throw Stop(why: "it took longer than \(Int(Self.longest)) seconds") }
     }
     /// Every window anew, the one with the focus first. Of a window with a sheet only the sheet.
-    func trees() throws -> [Seen] {
     /// An app that builds a page may not answer for a moment. Reading changes nothing, so it is asked again.
+    func trees() throws -> [Seen] {
         for again in 0... {
             do { roots = try app.windows().compactMap { try Seen.read($0) }; break } catch let stop as Stop where stop.why == Stop.busy && again < 3 {
                 try goOn()
@@ -87,6 +88,10 @@ final class Act {
 
     private func one(_ step: Job.Step) throws {
         if case .menu = step.move, step.when == nil {} else { try open() }
+        if let when = step.when, step.effect != .send, let old = searched {
+            guard try arrived(when, old) else { throw Stop(why: "the page with \"\(short(when))\" did not come after the search") }
+            searched = nil
+        }
         if let when = step.when, !(try until { try self.proves(when, step.effect) }) {
             throw Stop(why: "\"\(short(when))\" is not on the screen" + (step.effect == .send ? " as the title of the open chat, so it is not proven where this goes" : ""))
         }
@@ -105,6 +110,22 @@ final class Act {
         try front()
         guard try until(most: 2, { try !self.app.windows().isEmpty }) else { throw Stop(why: "the app has no window") }
     }
+    /// The words of a search stand in its suggestions already, while the old page is still there with its own buttons. So it has to be a new
+    /// place that shows them, or an old one that stays while nothing changes any more.
+    private func arrived(_ when: String, _ old: [Seen]) throws -> Bool {
+        let before = old.flatMap { $0.places(when) }
+        guard !before.isEmpty else { return true }
+        var last: [String] = [], since = mac.now
+        return try until {
+            let now = try self.trees(), places = now.flatMap { $0.places(when) }
+            if places.contains(where: { p in !before.contains { $0.node.isSame(p.node) } }) { return true }
+            let lines = now.flatMap { $0.all.map(\.line) }
+            if lines != last { (last, since) = (lines, self.mac.now) }
+            return !places.isEmpty && self.mac.now - since >= Self.still
+        }
+    }
+    static let still = 2.0
+
     private func proves(_ when: String, _ effect: Effect?) throws -> Bool {
         effect == .send ? try trees().first?.isTitled(when) ?? false : try trees().contains { $0.shows(when) }
     }
