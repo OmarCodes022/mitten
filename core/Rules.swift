@@ -13,10 +13,12 @@ enum Rules {
         "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
         "com.apple.passwords", "com.apple.keychainaccess", "com.1password.", "com.agilebits.", "com.bitwarden.", "com.dashlane.", "com.lastpass.",
     ]
+    nonisolated(unsafe) static var closedByHost: [String] = []  // set once at the start, see Options
     static func refuses(_ app: Program) -> String? {
         let id = app.id.lowercased()
         guard !id.isEmpty else { return "This app has no id, so it cannot be told what it is." }
         if closed.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool: permission windows, Claude's own apps, terminals, code editors, System Settings and passwords are the user's alone." }
+        if closedByHost.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool by the app that started it." }
         if id.hasPrefix("com.apple."), !app.isRegular { return "\(app.name) is a part of macOS that asks the user things. Only the user answers it." }
         return nil
     }

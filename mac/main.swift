@@ -5,6 +5,10 @@ let lock = NSLock(), jobs = DispatchQueue(label: "jobs")
 var gone = false, called = Set<String>()
 func isOff(_ id: String) -> Bool { lock.withLock { gone || called.contains(id) } }
 
+do { Rules.closedByHost = try Options.closed(Array(CommandLine.arguments.dropFirst())) } catch {
+    fputs("mitten: \((error as? Stop)?.why ?? "\(error)")\n\(Options.usage)\n", stderr)
+    exit(2)
+}
 setvbuf(stdout, nil, _IOLBF, 0)
 let mac = RealMac()
 Thread.detachNewThread {
