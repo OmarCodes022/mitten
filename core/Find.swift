@@ -17,6 +17,11 @@ enum Find {
         }
     }
 
+    /// Chrome lists each of its tabs three times. The same thing at the same place is one thing.
+    private static func isOne(_ a: Seen, _ b: Seen) -> Bool {
+        a === b || a.node.isSame(b.node) || (a.line == b.line && a.node.frame().map { $0 == b.node.frame() } ?? false)
+    }
+
     private static func best(_ tree: Seen, _ name: String, _ inside: String?, _ target: (Seen) -> Seen?) throws -> Hit? {
         var all = tree.all
         if let inside {
@@ -37,7 +42,7 @@ enum Find {
             if let level, rank > level { break }
             guard let t = target(seen) else { continue }
             level = rank
-            if !hits.contains(where: { $0.target === t }) { hits.append(Hit(target: t, named: seen, exact: rank < 2)) }
+            if !hits.contains(where: { isOne($0.target, t) }) { hits.append(Hit(target: t, named: seen, exact: rank < 2)) }
         }
         // A link around a button of the same name: the inner one is meant.
         hits = hits.filter { h in !hits.contains { $0.target.ups.contains { $0 === h.target } } }
