@@ -4,6 +4,8 @@ import Foundation
 /// What the tool needs from a Mac. The real one is in mac/, the pretended one in tests/.
 protocol Mac: AnyObject {
     func program(_ name: String) throws -> Program
+    /// The windows that can be seen now, the one in front first.
+    func screen() throws -> [(app: Program, box: CGRect)]
     var now: Double { get }
     func sleep(_ seconds: Double)
 }
@@ -40,7 +42,7 @@ enum Key: String, CaseIterable { case enter = "return", escape, up, down, left, 
 
 struct Facts: Equatable {
     var role = "", subrole = "", names: [String] = [], hints: [String] = []
-    var value: String?, placeholder: String?, enabled = true
+    var value: String?, placeholder: String?, enabled = true, box: CGRect?
 
     static let fields: Set = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     static let content: Set = ["AXLink", "AXRow", "AXCell", "AXStaticText", "AXHeading", "AXImage", "AXGroup", "AXOutlineRow"]

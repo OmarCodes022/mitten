@@ -17,14 +17,14 @@ struct Job {
             }
         }
     }
-    var app: String, steps: [Step], done: String?
+    var app: String?, steps: [Step], done: String?  // without an app it is about the whole screen
 
     init(_ input: [String: Any]) throws {
         try Self.only(["app", "steps", "done_when"], input, "act")
-        guard let app = input["app"] as? String, !app.isEmpty else { throw Stop(why: "app is missing: the name or the id of a running app") }
         guard let raw = (input["steps"] ?? []) as? [[String: Any]], raw.count <= 20 else { throw Stop(why: "steps has to be a list of at most 20 steps") }
-        self.app = app
+        app = try Self.text("app", input)
         done = try Self.text("done_when", input)
+        guard app != nil || raw.isEmpty && done == nil else { throw Stop(why: "app is missing: the name or the id of a running app. Only looking at the whole screen goes without") }
         steps = try raw.enumerated().map { n, s in
             do { return try Self.step(s) } catch let e as Stop { throw Stop(why: "step \(n + 1): \(e.why)") }
         }

@@ -70,10 +70,23 @@ final class Seen {
         let value = facts.isSecret || facts.role == "AXStaticText" || facts.text.isEmpty ? "" : " = \"\(short(facts.text, 40))\""
         return kind + name + value + (facts.enabled ? "" : " (off)")
     }
+    /// Nothing but its frame: a game, a drawing, or an app that tells nothing.
+    var isBlind: Bool {
+        let title = Set(facts.names)
+        return !all.contains { s in
+            s !== self && !Self.frameButtons.contains(s.facts.subrole) && (Facts.controls.contains(s.facts.role) || s.facts.isField || ["AXStaticText", "AXHeading"].contains(s.facts.role))
+                && (s.facts.isField || !s.names.isEmpty && !s.names.allSatisfy(title.contains))
+        }
+    }
+    private static let frameButtons: Set = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
+
     /// What the model gets to see of a window: what can be used first, then what is written there.
-    func outline(_ most: Int = 90) -> [String] {
+    /// in: only what lies there, with the place of what can be used.
+    func outline(_ most: Int = 90, in part: CGRect? = nil) -> [String] {
         var had = Set<String>()
-        func lines(_ which: (Seen) -> Bool) -> [String] { all.filter { which($0) && !($0.names.isEmpty && !$0.facts.isField) }.map(\.line).filter { had.insert($0).inserted } }
+        func lines(_ which: (Seen) -> Bool) -> [String] { all.filter { s in which(s) && !(s.names.isEmpty && !s.facts.isField) && (part == nil || s.facts.box.map { part!.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false) }.map { s in
+            s.line + (part != nil && !["AXStaticText", "AXHeading"].contains(s.facts.role) ? s.facts.box.map { " at \(Int($0.midX)),\(Int($0.midY))" } ?? "" : "")
+        }.filter { had.insert($0).inserted } }
         let use = lines { Facts.controls.contains($0.facts.role) || $0.facts.isField }, read = lines { ["AXStaticText", "AXHeading"].contains($0.facts.role) }
         let kept = Array(use.prefix(most * 2 / 3)), rest = Array(read.prefix(most - kept.count))
         let left = use.count + read.count - kept.count - rest.count
