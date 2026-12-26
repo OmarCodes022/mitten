@@ -19,6 +19,7 @@ extension Act {
             if !old.isEmpty, !node.select(range) { throw Stop(why: "the text that is in it could not be selected") }
         }
 
+        if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
         typedIn = node
         if field.isWeb { try front() }  // a page takes no focus while its app is behind
         try ready()
@@ -39,13 +40,15 @@ extension Act {
             try goOn()
             guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away while typing. Typed so far: \(sent.count) letters") }
             began = true
-            app.type(part); sent += part
-            guard try until(most: 1.5, { try self.stands(start + sent, in: node, facts) }) else { throw Stop(why: "what was typed does not stand in the field") }
+            if part == "\n" { app.softReturn() } else { app.type(part) }
+            sent += part
+            guard try until(most: 3, { try self.stands(start + sent, in: node, facts) }) else { throw Stop(why: "what was typed does not stand in the field") }
         }
     }
 
     /// All that was ever written stands in the field of a terminal, so there is nothing to select or replace.
     private func typeInTerminal(_ text: String, _ node: Node, _ facts: Facts) throws {
+        if text.contains("\n") { throw Stop(why: "a line break in a terminal runs the command. Type one line, then key return") }
         try asksNothing(facts)
         typedIn = node
         try front(); try focus(node)
@@ -64,7 +67,7 @@ extension Act {
 
     static func pieces(_ text: String) -> [String] {
         text.reduce(into: [String]()) { all, letter in
-            if let last = all.last, last.utf16.count + String(letter).utf16.count <= piece { all[all.count - 1].append(letter) } else { all.append(String(letter)) }
+            if letter != "\n", let last = all.last, last != "\n", last.utf16.count + String(letter).utf16.count <= piece { all[all.count - 1].append(letter) } else { all.append(String(letter)) }
         }
     }
 
@@ -76,7 +79,8 @@ extension Act {
     }
     /// Apps make curly quotes and hard spaces by themselves.
     private static func plain(_ text: String) -> String {
-        [("\u{00A0}", " "), ("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\"")].reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }.trimmingCharacters(in: .whitespaces)
+        [("\u{00A0}", " "), ("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\"")].reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+            .split(whereSeparator: \.isNewline).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)  // editors differ in how many breaks they show
     }
 
     func key(_ key: Key, _ step: Job.Step) throws {
