@@ -1,0 +1,84 @@
+import Foundation
+
+enum Effect: String, CaseIterable { case none, send, buy, delete }
+
+/// What is never touched, and what is only pressed when the step says so.
+enum Rules {
+    // Windows in which macOS or a Claude app asks for a permission, places where typing means running commands, and passwords.
+    private static let closed = [
+        "com.apple.usernotificationcenter", "com.apple.securityagent", "com.apple.accessibility.", "com.apple.coreservices.uiagent", "com.apple.systempreferences",
+        "com.apple.loginwindow", "com.apple.localauthentication", "com.anthropic.",
+        "com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.", "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm", "co.zeit.hyper",
+        "com.microsoft.vscode", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.", "com.jetbrains.", "com.apple.dt.xcode", "com.sublimetext.",
+        "com.apple.scripteditor2", "com.apple.automator", "com.apple.shortcuts",
+        "com.apple.passwords", "com.apple.keychainaccess", "com.1password.", "com.agilebits.", "com.bitwarden.", "com.dashlane.", "com.lastpass.",
+    ]
+    static func refuses(_ app: Program) -> String? {
+        let id = app.id.lowercased()
+        guard !id.isEmpty else { return "This app has no id, so it cannot be told what it is." }
+        if closed.contains(where: { id.hasPrefix($0) }) { return "\(app.name) is closed to this tool: permission windows, Claude's own apps, terminals, code editors, System Settings and passwords are the user's alone." }
+        if id.hasPrefix("com.apple."), !app.isRegular { return "\(app.name) is a part of macOS that asks the user things. Only the user answers it." }
+        return nil
+    }
+
+    private static let allow: Set = Set("allow allows approve authorize authorise grant autoriser autorise approuver erlauben zulassen genehmigen permitir autorizar aprobar consenti consentire autorizza toestaan goedkeuren 允许 許可 허용 разрешить".split(separator: " ").map { words(String($0)).joined() })
+    private static let bypass = ["dont ask again", "bypass permissions", "sta toe", "ne plus demander"].map(words)
+    /// A button that answers a permission question, yes or no.
+    static func answersPermission(_ names: [String]) -> Bool {
+        names.map(words).contains { w in w.prefix(3).contains(where: allow.contains) || bypass.contains { w.place(of: $0) != nil } }
+    }
+
+    // The worst first. English, French, German, Spanish, Italian, Dutch and Portuguese.
+    private static let risky: [(Effect, [[String]])] = [
+        (.buy, list("buy,purchase,pay,order,checkout,check out,place order,place your order,donate,bid,send money,transfer,sell,trade,deposit,withdraw,acheter,payer,commander,passer la commande,regler,virement,vendre,kaufen,bezahlen,zahlen,bestellen,uberweisen,verkaufen,comprar,pagar,vender,acquista,compra,paga,ordina,kopen,betalen,bestellen,bestel")),
+        (.delete, list("delete,remove,erase,trash,bin,discard,dont save,empty,wipe,uninstall,supprimer,effacer,retirer,corbeille,vider,ne pas enregistrer,desinstaller,loschen,entfernen,papierkorb,verwerfen,leeren,nicht sichern,nicht speichern,eliminar,borrar,papelera,vaciar,descartar,no guardar,elimina,cancella,svuota,cestino,non salvare,verwijderen,wissen,prullenmand,niet bewaren,excluir,apagar,lixeira")),
+        (.send, list("send,submit,post,publish,tweet,broadcast,envoyer,publier,poster,soumettre,senden,absenden,veroffentlichen,posten,enviar,publicar,invia,inviare,pubblica,verzenden,versturen,stuur,plaatsen")),
+    ]
+    private static let unclear = list("confirm,confirmer,bestatigen,confirmar,conferma,bevestigen,accept,agree,accepter,akzeptieren,aceptar,accetta,reply,reply all,repondre,antworten,responder,rispondi,forward,share,invite,call,appeler,anrufen,llamar,follow,subscribe,sabonner,abonnieren,clear,reset,replace,remplacer,overwrite,sign out,log out,deconnexion,block,report,archive,merge,get,install,installer,book,reserve,reserver,sign,quit,quitter,paste,coller,print,imprimer,drucken")
+    private static let goOn = Set(["ok", "yes", "continue", "proceed", "next", "done", "confirm", "oui", "continuer", "valider", "suivant", "confirmer", "ja", "weiter", "fortfahren", "si", "continuar", "continua", "doorgaan", "sim"])
+    private static func list(_ s: String) -> [[String]] { s.split(separator: ",").map { words(String($0)) } }
+
+    enum Verdict: Equatable { case fine, unclear(String), looks(Effect, hard: Bool) }
+
+    /// hard: the button itself is called that, so that "none" is not believed. dialog: the words around a button like OK.
+    static func judge(_ names: [String], hints: [String] = [], content: Bool = false, dialog: [String] = []) -> Verdict {
+        let all = names.map(words).filter { !$0.isEmpty }
+        if all.isEmpty { return .unclear("it has no name") }
+        for (effect, phrases) in risky {
+            let places = all.flatMap { w in phrases.compactMap { w.place(of: $0) } }
+            if let first = places.min() { return .looks(effect, hard: !content && first < 2) }
+        }
+        if all.contains(where: { $0.count <= 3 && goOn.contains($0[0]) }) {
+            let around = dialog.map(words)
+            for (effect, phrases) in risky where around.contains(where: { w in phrases.contains { w.place(of: $0) != nil } }) { return .looks(effect, hard: true) }
+        }
+        if all.contains(where: { w in unclear.contains { w.place(of: $0).map { $0 < 2 } ?? false } }) { return .unclear("it may do something that cannot be undone") }
+        let hidden = hints.map(hintWords)
+        for (effect, phrases) in risky where hidden.contains(where: { w in phrases.contains { w.place(of: $0) != nil } }) { return .unclear("inside the app it is called \(effect.rawValue)") }
+        let letters = names.joined().unicodeScalars.filter(\.properties.isAlphabetic)
+        if letters.contains(where: { $0.value > 0x24F && !(0x1E00...0x1EFF).contains($0.value) }) { return .unclear("its name is in a script this tool cannot judge") }
+        return .fine
+    }
+
+    /// nil when it may go on.
+    static func objection(_ verdict: Verdict, _ said: Effect?) -> String? {
+        switch verdict {
+        case .fine: return nil
+        case .unclear(let why): return said == nil ? "\(why). Say what it does with effect: none, send, buy or delete" : nil
+        case .looks(let effect, let hard):
+            if said == effect || (said == Effect.none && !hard) { return nil }
+            return "it looks like \(effect.rawValue). It is only pressed with effect: \(effect.rawValue)" + (hard ? "" : ", or none if it surely does not") + ", and only if the user asked for that"
+        }
+    }
+
+    private static let secret = "password,passcode,passwort,mot de passe,contrasena,wachtwoord,pin code,cvv,cvc,security code,card number,numero de carte,kartennummer,one time code,verification code,iban,api key,seed phrase".split(separator: ",").map { words(String($0)) }
+    static func isSecret(_ f: Facts) -> Bool { f.isSecret || (f.names + [f.placeholder ?? ""]).map(words).contains { w in secret.contains { w.place(of: $0) != nil } } }
+    private static let runs = ["terminal", "console", "shell"]
+    static func runsCommands(_ f: Facts) -> Bool { f.names.flatMap(words).contains(where: runs.contains) }
+    private static let search = Set("search find filter suche suchen recherche rechercher chercher buscar busqueda cerca ricerca zoeken pesquisar address url".split(separator: " ").map(String.init))
+    static func isSearch(_ f: Facts) -> Bool {
+        f.subrole == "AXSearchField" || f.role == "AXSearchField" || (f.names + [f.placeholder ?? ""]).contains { words($0).prefix(2).contains(where: search.contains) }
+    }
+    private static let message = Set("message messages reply comment chat write compose nachricht antwort kommentar repondre commentaire mensaje messaggio bericht".split(separator: " ").map(String.init))
+    static func isMessage(_ f: Facts) -> Bool { (f.names + [f.placeholder ?? ""]).flatMap(words).contains(where: message.contains) }
+}
