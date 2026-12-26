@@ -18,6 +18,16 @@ final class FakeApp: Program {
     var id: String, name: String, isRegular = true, wins: [FakeNode] = [], bar: FakeNode?, focus: FakeNode?, inFront = false, comes = true
     var typed: [(FakeNode?, String)] = [], keys: [Key] = [], fronted = 0, hidden = false
     var onType: ((String) -> Void)?, onKey: (() -> Void)?
+    var opened: [FakeNode] = [], over: FakeApp?, scrolled: [Way] = [], rights: [CGPoint] = [], drags: [(CGPoint, CGPoint)] = [], onScroll: ((Way) -> Void)?, onRight: (() -> Void)?, sendsOnBreak = false
+    func menus() -> [Node] { opened }
+    func at(_ place: CGPoint) -> Node? {
+        func deepest(_ n: FakeNode) -> FakeNode? { guard !n.gone else { return nil }; for k in n.kids.reversed() { if let hit = deepest(k) { return hit } }; return n.box?.contains(place) == true ? n : nil }
+        return over == nil ? wins.compactMap(deepest).first : nil
+    }
+    func rightClick(_ place: CGPoint) { rights.append(place); onRight?() }
+    func scroll(_ way: Way, _ place: CGPoint) { scrolled.append(way); onScroll?(way) }
+    func drag(_ from: CGPoint, _ to: CGPoint) { drags.append((from, to)) }
+    func softReturn() { if sendsOnBreak { focus?.facts.value = "" } else { focus?.put("\n") } }
     init(_ id: String, _ name: String, _ wins: FakeNode...) { self.id = id; self.name = name; self.wins = wins; wins.forEach { $0.adopt(self, nil) } }
     func windows() -> [Node] { hidden ? [] : wins }
     func menuBar() -> Node? { bar }
@@ -56,6 +66,9 @@ final class FakeNode: Node {
     func parent() -> Node? { above }
     func canPress() -> Bool { pressable }
     func press() -> Pressed { pressed += 1; onPress?(); return result }
+    var onMenu: (() -> Void)?, revealed = 0
+    func showMenu() -> Pressed { onMenu?(); return onMenu == nil ? .no : .yes }
+    func reveal() { revealed += 1 }
     func focus() { if takesFocus { app?.focus = self } }
     func select(_ r: NSRange) -> Bool { if takesSelect { range = r }; return takesSelect }
     func insert(_ text: String) -> Bool { if takesInsert { put(text) }; return takesInsert }
