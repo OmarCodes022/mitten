@@ -5,7 +5,7 @@ final class RealNode: Node {
     init(_ it: AXUIElement) { self.it = it }
 
     private static let asked = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute, kAXPlaceholderValueAttribute,
-                                kAXEnabledAttribute, kAXIdentifierAttribute, "AXDOMIdentifier", kAXChildrenAttribute]
+                                kAXEnabledAttribute, kAXIdentifierAttribute, "AXDOMIdentifier", kAXChildrenAttribute, kAXPositionAttribute, kAXSizeAttribute]
 
     /// All in one question to the app, because each costs a round trip.
     func read() throws -> (facts: Facts, children: [Node])? {
@@ -24,14 +24,19 @@ final class RealNode: Node {
         f.placeholder = text(6)
         f.enabled = v[7] as? Bool ?? true
         f.hints = [text(8), text(9)].compactMap { $0 }
+        f.box = Self.box(v[11], v[12])
         return (f, (v[10] as? [AnyObject] ?? []).compactMap(AXUIElement.from).map(RealNode.init))
     }
 
     func isSame(_ other: Node) -> Bool { (other as? RealNode).map { CFEqual(it, $0.it) } ?? false }
     func parent() -> Node? { it.element(kAXParentAttribute).map(RealNode.init) }
     func frame() -> CGRect? {
+        guard let a = it.get(kAXPositionAttribute), let b = it.get(kAXSizeAttribute) else { return nil }
+        return Self.box(a, b)
+    }
+    private static func box(_ a: AnyObject, _ b: AnyObject) -> CGRect? {
         var at = CGPoint.zero, size = CGSize.zero
-        guard let a = it.get(kAXPositionAttribute), let b = it.get(kAXSizeAttribute), CFGetTypeID(a) == AXValueGetTypeID(), CFGetTypeID(b) == AXValueGetTypeID(),
+        guard CFGetTypeID(a) == AXValueGetTypeID(), CFGetTypeID(b) == AXValueGetTypeID(),
               AXValueGetValue(a as! AXValue, .cgPoint, &at), AXValueGetValue(b as! AXValue, .cgSize, &size), size.width > 0, size.height > 0 else { return nil }
         return CGRect(origin: at, size: size)
     }

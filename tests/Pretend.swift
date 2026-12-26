@@ -6,6 +6,8 @@ final class FakeMac: Mac {
     init(_ apps: FakeApp...) { self.apps = apps }
     func after(_ s: Double, _ what: @escaping () -> Void) { later.append((now + s, what)) }
     func sleep(_ s: Double) { now += s; let due = later.filter { $0.at <= now }; later.removeAll { $0.at <= now }; due.forEach { $0.what() } }
+    var shown: [(FakeApp, CGRect)] = []
+    func screen() -> [(app: Program, box: CGRect)] { shown.map { ($0.0, $0.1) } }
     func program(_ name: String) throws -> Program {
         guard let app = apps.first(where: { $0.id == name || $0.name == name }) else { throw Stop(why: "does not run") }
         return app
@@ -49,7 +51,7 @@ final class FakeNode: Node {
         facts.value = ((facts.value ?? "") as NSString).replacingCharacters(in: range, with: text); range = NSRange(location: range.location + text.utf16.count, length: 0)
     }
     var busy: (() -> Bool)?
-    func read() throws -> (facts: Facts, children: [Node])? { if busy?() == true { throw Stop(why: Stop.busy) }; onRead?(); return gone ? nil : (facts, kids.filter { !$0.gone }) }
+    func read() throws -> (facts: Facts, children: [Node])? { if busy?() == true { throw Stop(why: Stop.busy) }; onRead?(); var f = facts; f.box = box; return gone ? nil : (f, kids.filter { !$0.gone }) }
     func isSame(_ other: Node) -> Bool { other === self }
     func parent() -> Node? { above }
     func canPress() -> Bool { pressable }

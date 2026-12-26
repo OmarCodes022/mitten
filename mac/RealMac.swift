@@ -19,6 +19,24 @@ final class RealMac: Mac {
         return RealProgram(fit[0])
     }
 
+    /// macOS tells where windows are to everybody, but not what is in them.
+    func screen() throws -> [(app: Program, box: CGRect)] {
+        guard AXIsProcessTrusted() else { throw Stop(why: "macOS does not let this program see apps. The user can allow it in the System Settings, for the app that started it") }
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.4)  // one busy app must not hold up all others
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        var known: [pid_t: RealProgram] = [:]
+        return all.compactMap { w in
+            guard let pid = w[kCGWindowOwnerPID as String] as? pid_t, let d = w[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation: d), box.width > 60, box.height > 60,
+                  (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.05, let layer = w[kCGWindowLayer as String] as? Int, let app = known[pid]?.app ?? NSRunningApplication(processIdentifier: pid),
+                  layer == 0 && app.activationPolicy != .prohibited || Self.asks(app) else { return nil }
+            let program = known[pid] ?? RealProgram(app)
+            known[pid] = program
+            return (program, box)
+        }
+    }
+    /// The programs of macOS that ask something. Their windows lie above all others.
+    private static func asks(_ app: NSRunningApplication) -> Bool { ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.coreservices.uiagent", "com.apple.LocalAuthentication.UIAgent"].contains(app.bundleIdentifier ?? "") }
+
     /// Asked process by process. The list of NSWorkspace stands still in a program without windows, so apps opened later are missing in it.
     private static func running() -> [NSRunningApplication] {
         var pids = [pid_t](repeating: 0, count: 8_192)
@@ -28,7 +46,8 @@ final class RealMac: Mac {
 }
 
 final class RealProgram: Program {
-    private let app: NSRunningApplication, top: AXUIElement
+    let app: NSRunningApplication
+    private let top: AXUIElement
     private let keys = CGEventSource(stateID: .privateState)  // so that a key the user holds does not count
     init(_ app: NSRunningApplication) {
         self.app = app
