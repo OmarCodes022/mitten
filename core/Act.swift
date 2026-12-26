@@ -131,7 +131,11 @@ final class Act {
     }
 
     private func press(_ name: String, _ step: Job.Step) throws {
-        let (h, tree) = try hit("\"\(short(name))\"", step) { try Find.pressable(name, in: $0, inside: step.inside) }
+        let (h, tree) = try hit("\"\(short(name))\"", step) {
+            if let h = try Find.pressable(name, in: $0, inside: step.inside) { return h }
+            if let field = try Find.field(name, in: $0, inside: step.inside), field.exact { throw Stop(why: "\"\(short(name))\" is a field. Do not press it, use type with into") }
+            return nil
+        }
         let names = h.target.names + h.named.names, dialog = h.target.dialog
         if Rules.answersPermission(names) || (dialog ?? (tree.facts.isDialog ? tree : nil))?.asksPermission == true { throw Stop(why: Self.permission) }
         let verdict = Rules.judge(names, hints: h.target.facts.hints, content: Facts.content.contains(h.target.facts.role), dialog: dialog?.all.flatMap(\.facts.names) ?? [])
