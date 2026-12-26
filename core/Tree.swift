@@ -63,7 +63,9 @@ final class Seen {
     private static let top = 110.0
 
     var line: String {
-        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = names.first { $0 != kind }.map { " \"\(short($0))\"" } ?? ""
+    /// What a field without a name asks for, like "Search songs". That is its name for whoever reads it.
+    private var hint: String? { facts.isField ? facts.placeholder : nil }
+        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = (names.first { $0 != kind } ?? hint).map { " \"\(short($0))\"" } ?? ""
         let value = facts.isSecret || facts.role == "AXStaticText" || facts.text.isEmpty ? "" : " = \"\(short(facts.text, 40))\""
         return kind + name + value + (facts.enabled ? "" : " (off)")
     }
