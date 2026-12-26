@@ -174,11 +174,53 @@ do {
     let ok = N("Button", "OK"), field = N("TextField", "Search"), app = FakeApp("x.p", "P", N("Window", "P", [N("Group", nil, sub: "AXDialog", [N("StaticText", "P would like to use the camera"), N("Button", "Don’t Allow"), ok, field])])), mac = FakeMac(app)
     stops("OK next to Don't Allow", job(mac, "P", [["press": "OK", "effect": "none"]]), "permission"); stops("no text in it", job(mac, "P", [["type": "a", "into": "Search"]]), "permission"); stops("no return in it", job(mac, "P", [["key": "return", "in": "Search"]]), "permission"); check("nothing", ok.pressed == 0 && app.keys.isEmpty && app.typed.isEmpty)
 }
-for id in ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systempreferences", "com.anthropic.claudefordesktop", "com.apple.Terminal", "com.microsoft.VSCode", "com.apple.Passwords", ""] {
-    let b = N("Button", "Fine"), app = FakeApp(id, "Z", N("Window", "secret words", [b])); let r = job(FakeMac(app), "Z", [["press": "Fine"]]); check("closed: \(id)", r.failed && b.pressed == 0 && !r.text.contains("secret words"), r.text)
+// Where somebody has to say yes: it can be read, but nothing is pressed
+for id in ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systempreferences", "com.apple.LocalAuthentication.UIAgent", "com.anthropic.claudefordesktop", ""] {
+    let b = N("Button", "Allow"), c = N("Button", "Fine"), f = N("TextField", "Name"), app = FakeApp(id, "Z", N("Window", "May Z use the camera?", [N("StaticText", "It wants to see you"), b, c, f])), mac = FakeMac(app)
+    app.bar = N("MenuBar", nil, [N("MenuBarItem", "Apple", []), N("MenuBarItem", "Edit", [N("Menu", nil, [N("MenuItem", "Paste")])])])
+    for step in [["press": "Allow"], ["press": "Allow", "effect": "none"], ["press": "Fine"], ["type": "x", "into": "Name"], ["key": "return", "in": "Name", "effect": "none"], ["menu": ["Edit", "Paste"], "effect": "none"]] as [[String: Any]] { check("only the user, \(id): \(step)", job(mac, "Z", [step]).failed) }
+    check("nothing was touched: \(id)", b.pressed + c.pressed == 0 && app.typed.isEmpty && app.keys.isEmpty)
+    let r = job(mac, "Z", []); works("but all of it can be read: \(id)", r, r.text.contains("It wants to see you") && r.text.contains("button \"Allow\""))
 }
-do { let b = N("Button", "Fine"), app = FakeApp("com.apple.something.new", "Agent", N("Window", nil, [b])); app.isRegular = false; stops("an unknown asker of macOS", job(FakeMac(app), "Agent", [["press": "Fine"]]), "part of macOS") }
-for f in [N("TextField", "Code", value: "hunter2", sub: "AXSecureTextField"), N("TextField", "Card number"), N("TextArea", "Terminal 1, bash")] {
+// Password apps, editors and terminals are apps like others
+for id in ["com.microsoft.VSCode", "com.apple.Passwords", "com.1password.1password", "com.apple.shortcuts"] {
+    let b = N("Button", "Fine"), s = N("TextField", "Password", value: "hunter2", sub: "AXSecureTextField"), app = FakeApp(id, "Z", N("Window", "Z", [N("StaticText", "My bank"), b, s])), mac = FakeMac(app)
+    works("open: \(id)", job(mac, "Z", [["press": "Fine"]]), b.pressed == 1); let r = job(mac, "Z", []); check("read, but not the hidden password: \(id)", r.text.contains("My bank") && !r.text.contains("hunter2"), r.text)
+    stops("and nothing goes into it: \(id)", job(mac, "Z", [["type": "x", "into": "Password"]]), "secret")
+}
+func terminal(_ says: String) -> (FakeMac, FakeApp, N) { let f = N("TextArea", "shell", value: says), app = FakeApp("com.apple.Terminal", "Terminal", N("Window", "bash", [f])); f.range = NSRange(location: says.utf16.count, length: 0); app.bar = N("MenuBar", nil, [N("MenuBarItem", "Apple", []), N("MenuBarItem", "Edit", [N("Menu", nil, [N("MenuItem", "Paste")])])]); return (FakeMac(app), app, f) }
+do { let (mac, app, f) = terminal("old lines\n$ "); works("a command in a terminal", job(mac, "Terminal", [["type": "ls -la", "into": "shell"], ["key": "return", "effect": "none"]]), f.facts.value == "old lines\n$ ls -la" && app.keys == [.enter]) }
+for says in ["Claude wants to run rm\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again\n  3. No, Esc to cancel", "$ sudo ls\nPassword:", "Enter passphrase for key: "] {
+    let (mac, app, _) = terminal(says)
+    for step in [["type": "1", "into": "shell"], ["key": "return", "in": "shell", "effect": "none"], ["key": "down", "in": "shell"], ["menu": ["Edit", "Paste"], "effect": "none"]] as [[String: Any]] { stops("a question in a terminal: \(says.prefix(12)) \(step.keys)", job(mac, "Terminal", [step]), "asks for a permission or a password") }
+    check("no key", app.keys.isEmpty && app.typed.isEmpty); works("but it can be read", job(mac, "Terminal", []))
+}
+do { let (mac, _, _) = terminal(""); stops("a terminal that shows nothing", job(mac, "Terminal", [["type": "y", "into": "shell"]]), "cannot be read") }
+
+// A web app that only tells something once it was asked
+do {
+    let page = N("Group", nil), app = FakeApp("x.web", "Web", N("Window", "Web", [page]).at(0, 0, 400, 300)), mac = FakeMac(app); mac.shown = [(app, CGRect(x: 0, y: 0, width: 400, height: 300))]
+    mac.after(0.6) { page.add(N("Button", "Late").at(10, 10, 40, 20)) }; let r = whole(mac); works("a page that wakes up", r, r.text.contains("button \"Late\"") && !r.text.contains("Nothing in it") && mac.now < 1.2)
+}
+// The whole screen
+func whole(_ mac: FakeMac) -> (text: String, failed: Bool) { do { return Act(mac).run(try Job(["steps": []])) } catch { return ("NOTHING DONE: " + (error as! Stop).why, true) } }
+do {
+    let front = FakeApp("x.music", "Music", N("Window", "Songs", [N("Button", "Shuffle").at(100, 100, 40, 20), N("Button", "Far below").at(100, 900, 40, 20), N("StaticText", "Abba").at(200, 100, 40, 20)]).at(0, 0, 400, 300))
+    let ask = FakeApp("com.apple.UserNotificationCenter", "UserNotificationCenter", N("Window", nil, [N("StaticText", "Music would like to use the microphone.").at(500, 40, 200, 20), N("Button", "Allow").at(500, 80, 50, 20)]).at(480, 20, 240, 120)); ask.isRegular = false
+    let game = FakeApp("x.game", "Game", N("Window", "Paint", [N("Button", nil, sub: "AXCloseButton").at(500, 310, 10, 10), N("StaticText", "Paint").at(550, 310, 40, 10), N("Image", nil).at(500, 330, 100, 100)]).at(480, 300, 300, 300))
+    let under = FakeApp("x.notes", "Notes", N("Window", "Secret plan", [N("StaticText", "covered text").at(20, 20, 40, 20)]).at(10, 10, 200, 200)), odd = FakeApp("x.odd", "Odd"), mac = FakeMac(front, ask, game, under, odd)
+    mac.shown = [(ask, CGRect(x: 480, y: 20, width: 240, height: 120)), (front, CGRect(x: 0, y: 0, width: 400, height: 300)), (game, CGRect(x: 480, y: 300, width: 300, height: 300)), (under, CGRect(x: 10, y: 10, width: 200, height: 200)), (odd, CGRect(x: 900, y: 0, width: 300, height: 300))]
+    let r = whole(mac), t = r.text; works("the whole screen", r)
+    check("from the front to the back", t.contains("1. UserNotificationCenter") && t.contains("2. Music, \"Songs\"") && t.contains("3. Game") && t.contains("4. Notes, covered"), t)
+    check("what macOS asks, and its buttons", t.contains("would like to use the microphone") && t.contains("button \"Allow\" at 525,90") && t.contains("only the user presses here"), t)
+    check("what can be used, and where", t.contains("button \"Shuffle\" at 120,110") && t.contains("statictext \"Abba\""), t); check("nothing that has to be scrolled to", !t.contains("Far below"))
+    check("a game says that it cannot be read", t.components(separatedBy: "Nothing in it can be read").count == 2 && t.range(of: "3. Game")!.lowerBound < t.range(of: "Nothing in it")!.lowerBound); check("nothing of a covered window", !t.contains("covered text") && !t.contains("Secret plan"))
+    check("a window that nobody can read", t.contains("5. Odd") && t.contains("cannot be read.")); check("looking changes nothing", front.fronted + ask.fronted + game.fronted == 0)
+    check("an empty desktop", whole(FakeMac()).text.contains("No window")); check("steps need an app", { do { _ = try Job(["steps": [["press": "x"]]]); return false } catch { return (error as! Stop).why.contains("app is missing") } }())
+}
+
+do { let b = N("Button", "Fine"), app = FakeApp("com.apple.something.new", "Agent", N("Window", nil, [b])); app.isRegular = false; stops("an unknown asker of macOS", job(FakeMac(app), "Agent", [["press": "Fine"]]), "only the user presses") }
+for f in [N("TextField", "Code", value: "hunter2", sub: "AXSecureTextField"), N("TextField", "Card number")] {
     let app = FakeApp("x.s", "S", N("Window", "S", [f])), name = f.facts.names[0], r = job(FakeMac(app), "S", [["type": "1", "into": name]]); check("not into \(name)", r.failed && app.typed.isEmpty && !r.text.contains("hunter2"), r.text)
 }
 // What the model writes is read strictly
