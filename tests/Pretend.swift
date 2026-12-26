@@ -15,14 +15,14 @@ final class FakeMac: Mac {
 final class FakeApp: Program {
     var id: String, name: String, isRegular = true, wins: [FakeNode] = [], bar: FakeNode?, focus: FakeNode?, inFront = false, comes = true
     var typed: [(FakeNode?, String)] = [], keys: [Key] = [], fronted = 0, hidden = false
-    var onType: ((String) -> Void)?
+    var onType: ((String) -> Void)?, onKey: (() -> Void)?
     init(_ id: String, _ name: String, _ wins: FakeNode...) { self.id = id; self.name = name; self.wins = wins; wins.forEach { $0.adopt(self, nil) } }
     func windows() -> [Node] { hidden ? [] : wins }
     func menuBar() -> Node? { bar }
     func focused() -> Node? { focus }
     func isFront() -> Bool { inFront }
     func bringToFront() { fronted += 1; if comes { inFront = true; hidden = false } }
-    func key(_ key: Key) { keys.append(key) }
+    func key(_ key: Key) { keys.append(key); onKey?() }
     /// As on a Mac: the keys go to whatever has the focus.
     func type(_ text: String) {
         typed.append((focus, text))
@@ -48,7 +48,8 @@ final class FakeNode: Node {
     func put(_ text: String) {
         facts.value = ((facts.value ?? "") as NSString).replacingCharacters(in: range, with: text); range = NSRange(location: range.location + text.utf16.count, length: 0)
     }
-    func read() -> (facts: Facts, children: [Node])? { onRead?(); return gone ? nil : (facts, kids.filter { !$0.gone }) }
+    var busy: (() -> Bool)?
+    func read() throws -> (facts: Facts, children: [Node])? { if busy?() == true { throw Stop(why: Stop.busy) }; onRead?(); return gone ? nil : (facts, kids.filter { !$0.gone }) }
     func isSame(_ other: Node) -> Bool { other === self }
     func parent() -> Node? { above }
     func canPress() -> Bool { pressable }

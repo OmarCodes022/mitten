@@ -44,8 +44,9 @@ final class Seen {
     var asksPermission: Bool { all.contains { Facts.controls.contains($0.facts.role) && Rules.answersPermission($0.names) } }
 
     /// Where a text can be read, outside of fields, because there it may just have been typed.
-    func shows(_ text: String) -> Bool {
-        all.contains { s in
+    func shows(_ text: String) -> Bool { !places(text).isEmpty }
+    func places(_ text: String) -> [Seen] {
+        all.filter { s in
             !s.facts.isField && !s.ups.contains { $0.facts.isField }
                 && (s.facts.names + [s.facts.role == "AXStaticText" ? s.facts.value ?? "" : ""]).contains { match($0, text) != nil }
         }
@@ -62,8 +63,10 @@ final class Seen {
     }
     private static let top = 110.0
 
+    /// What a field without a name asks for, like "Search songs". That is its name for whoever reads it.
+    private var hint: String? { facts.isField ? facts.placeholder : nil }
     var line: String {
-        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = names.first { $0 != kind }.map { " \"\(short($0))\"" } ?? ""
+        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = (names.first { $0 != kind } ?? hint).map { " \"\(short($0))\"" } ?? ""
         let value = facts.isSecret || facts.role == "AXStaticText" || facts.text.isEmpty ? "" : " = \"\(short(facts.text, 40))\""
         return kind + name + value + (facts.enabled ? "" : " (off)")
     }

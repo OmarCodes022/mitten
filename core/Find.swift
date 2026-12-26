@@ -5,13 +5,21 @@ enum Find {
     struct Hit { let target: Seen, named: Seen, exact: Bool }
 
     static func field(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
-        try best(tree, name, inside) { $0.facts.isField ? $0 : nil }
+        if let hit = try best(tree, name, inside, { $0.facts.isField ? $0 : nil }) { return hit }
+        // Nothing is called so, but one field says it: an old search still stands in it.
+        let holding = inside == nil ? tree.all.filter { $0.facts.isField && !$0.facts.isSecret && !$0.facts.text.isEmpty && match($0.facts.text, name) == 0 } : []
+        return holding.count == 1 ? Hit(target: holding[0], named: holding[0], exact: false) : nil
     }
     static func pressable(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
         try best(tree, name, inside) { seen in
             guard !seen.facts.isField else { return nil }
             return ([seen] + seen.ups.prefix(4)).prefix { !Facts.dialogs.contains($0.facts.role) && $0.facts.role != "AXWindow" }.first { $0.node.canPress() }
         }
+    }
+
+    /// Chrome lists each of its tabs three times. The same thing at the same place is one thing.
+    private static func isOne(_ a: Seen, _ b: Seen) -> Bool {
+        a === b || a.node.isSame(b.node) || (a.line == b.line && a.node.frame().map { $0 == b.node.frame() } ?? false)
     }
 
     private static func best(_ tree: Seen, _ name: String, _ inside: String?, _ target: (Seen) -> Seen?) throws -> Hit? {
@@ -34,7 +42,7 @@ enum Find {
             if let level, rank > level { break }
             guard let t = target(seen) else { continue }
             level = rank
-            if !hits.contains(where: { $0.target === t }) { hits.append(Hit(target: t, named: seen, exact: rank < 2)) }
+            if !hits.contains(where: { isOne($0.target, t) }) { hits.append(Hit(target: t, named: seen, exact: rank < 2)) }
         }
         // A link around a button of the same name: the inner one is meant.
         hits = hits.filter { h in !hits.contains { $0.target.ups.contains { $0 === h.target } } }

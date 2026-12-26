@@ -56,4 +56,7 @@ struct Facts: Equatable {
 }
 
 /// Why it stopped, in words for the model.
-struct Stop: Error { var why: String; var near: [String] = [] }
+struct Stop: Error {
+    var why: String, near: [String] = []
+    static let busy = "the app does not answer"
+}

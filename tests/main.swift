@@ -45,6 +45,59 @@ do {
     stops("done_when that never comes", job(mac, "Music", [["press": "Library"]], "Zebra"), "\"Zebra\" is not there")
 }
 
+// An old search in the field, and another window that comes in front
+do {
+    let (mac, app, field, _, _, _) = music(); field.facts = Facts(role: "AXComboBox", value: "Daft Punk", placeholder: "Search songs, albums")
+    let shown = job(mac, "Music", []); check("a field says what it is for", shown.text.contains("combobox \"Search songs, albums\" = \"Daft Punk\""), shown.text)
+    works("found by what it is for", job(mac, "Music", [["type": "The Weeknd", "into": "Search"], ["key": "return"]]), field.facts.value == "The Weeknd" && app.keys == [.enter])
+    field.facts.value = "Daft Punk"; works("found by the old search in it", job(mac, "Music", [["type": "The Weeknd", "into": "Daft Punk", "over": "replace"]]), field.facts.value == "The Weeknd")
+    stops("an old search that is not there", job(mac, "Music", [["type": "x", "into": "Abba Gold"]]), "is not there")
+}
+do {
+    let (mac, app, field, _, _, _) = music(); field.takesFocus = false
+    mac.after(0.3) { app.inFront = false }; mac.after(1) { field.takesFocus = true }
+    field.onRead = { if !app.inFront, app.fronted == 1 { field.takesFocus = false } }
+    works("a window that comes in between", job(mac, "Music", [["type": "The Weeknd", "into": "Search"]]), field.facts.value == "The Weeknd" && app.fronted >= 2)
+}
+do {
+    let (mac, app, field, _, _, _) = music(); field.takesFocus = false; field.onRead = { if app.fronted > 0 { app.inFront = false } }
+    let r = job(mac, "Music", [["type": "The Weeknd", "into": "Search"]]); check("a window that stays in front", r.failed && app.typed.isEmpty && field.facts.value == "old words", r.text)
+}
+
+// "Play The Weeknd" played Daft Punk: the name stood in the suggestions, and Shuffle was still the one of the old page
+do {
+    let (mac, app, _, old, new, page) = music(), box = N("List", nil, [N("StaticText", "The Weeknd")])
+    app.onType = { _ in if box.above == nil { app.wins[0].kids[0].add(box) } }
+    app.onKey = { mac.after(0.2) { box.gone = true }; mac.after(1.5) { page.kids = []; page.add(N("Heading", "The Weeknd")); page.add(new) } }
+    let play: [[String: Any]] = [["type": "The Weeknd", "into": "Search"], ["key": "return"], ["press": "Shuffle", "when": "The Weeknd"]]
+    works("not the Shuffle of the old page", job(mac, "Music", play), old.pressed == 0 && new.pressed == 1)
+}
+do {
+    let (mac, app, _, old, _, _) = music(), box = N("List", nil, [N("StaticText", "The Weeknd")])
+    app.onType = { _ in if box.above == nil { app.wins[0].kids[0].add(box) } }; app.onKey = { mac.after(0.2) { box.gone = true } }
+    let r = job(mac, "Music", [["type": "The Weeknd", "into": "Search"], ["key": "return"], ["press": "Shuffle", "when": "The Weeknd"]])
+    stops("the page never comes", r, "did not come after the search"); check("nothing old is pressed", old.pressed == 0)
+}
+do {
+    let (mac, _, _, old, _, _) = music()
+    works("the same search once more", job(mac, "Music", [["type": "Abba", "into": "Search"], ["key": "return"], ["press": "Shuffle", "when": "Abba"]]), old.pressed == 1 && mac.now < 6)
+}
+
+// An app that does not answer for a moment
+do {
+    let (mac, _, field, old, _, _) = music(); var n = 0; field.busy = { n += 1; return n <= 2 }
+    works("asked again", job(mac, "Music", [["press": "Shuffle"]]), old.pressed == 1)
+    field.busy = { true }; stops("it never answers", job(mac, "Music", [["press": "Shuffle"]]), "does not answer"); check("and nothing more is pressed", old.pressed == 1)
+}
+
+// Chrome: each tab is listed three times, at the same place. Two tabs with the same name are two.
+do {
+    func tab(_ x: Double) -> N { N("RadioButton", "One More Time - YouTube", press: true, value: "0").at(x, 10, 100, 20) }
+    let first = tab(10), app = FakeApp("com.google.Chrome", "Google Chrome", N("Window", "Page", [first, N("Group", nil, [tab(10)]), tab(10)])), mac = FakeMac(app)
+    works("one tab, listed three times", job(mac, "Google Chrome", [["press": "One More Time"]]), first.pressed == 1)
+    app.wins[0].add(tab(200)); stops("two tabs with the same name", job(mac, "Google Chrome", [["press": "One More Time"]]), "2 fit")
+}
+
 // A chat, in a web page: a list with names, an open chat, a message field and Send
 func chat(open: String = "Anna", _ more: [N] = []) -> (FakeMac, FakeApp, search: N, text: N, send: N) {
     let search = N("TextField", "Search or start a new chat").at(10, 40, 200, 24), text = N("TextArea", "Type a message").at(300, 540, 420, 40), send = N("Button", "Send").at(740, 540, 40, 40)

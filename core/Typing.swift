@@ -81,6 +81,7 @@ extension Act {
         try focus(node); try front(); try focus(node)
         try goOn()
         guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away before the key") }
+        if key == .enter, Rules.isSearch(facts) { searched = all }
         began = true
         app.key(key)
     }
@@ -101,12 +102,18 @@ extension Act {
         app.bringToFront()
         guard try until(most: 3, { self.app.isFront() }) else { throw Stop(why: "the app does not come to the front") }
     }
+    /// Somebody may open another window just then. As long as nothing is typed, the app comes to the front once more.
     private func focus(_ node: Node) throws {
-        if try hasFocus(node) { return }
-        node.focus()
-        if try until(most: 0.7, { try self.hasFocus(node) }) { return }
-        _ = node.press()  // some pages only take it from a click on the field
-        guard try until(most: 1.5, { try self.hasFocus(node) }) else { throw Stop(why: "the field does not take the focus, so nothing was typed") }
+        for again in [false, true] {
+            if try hasFocus(node) { return }
+            node.focus()
+            if try until(most: 0.7, { try self.hasFocus(node) }) { return }
+            _ = node.press()  // some pages only take it from a click on the field
+            if try until(most: 1.5, { try self.hasFocus(node) }) { return }
+            guard !again, !began, !app.isFront() else { break }
+            try front()
+        }
+        throw Stop(why: app.isFront() ? "the field does not take the focus, so nothing was typed" : "another window came in front of the app, so nothing was typed. Do the same step again")
     }
     /// The app itself says what has the focus. A web page may name a part inside the field.
     private func hasFocus(_ node: Node) throws -> Bool {
