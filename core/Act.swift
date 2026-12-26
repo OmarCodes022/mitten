@@ -5,6 +5,7 @@ final class Act {
     let mac: Mac, stopped: () -> Bool
     var app: Program!
     var typedIn: Node?              // the field of the last type step, for a key after it
+    private var typed: String?      // what was read there at the end
     private var roots: [Seen] = []  // keeps what was read alive
     var searched: [Seen]?           // what stood there when a search was sent off, until its page is there
     private var end = 0.0
@@ -27,8 +28,9 @@ final class Act {
                 try one(step)
             }
             at = job.steps.count + 1; began = false
-            let did = job.steps.isEmpty ? "" : "Done: \(job.steps.count) \(job.steps.count == 1 ? "step" : "steps"). "
+            let did = (job.steps.isEmpty ? "" : "Done: \(job.steps.count) \(job.steps.count == 1 ? "step" : "steps"). ") + drafted(job)
             guard let done = job.done else { return (did + "Not checked, because there was no done_when.", false) }
+            if !drafted(job).isEmpty, let text = typed, match(text, done) != nil { return (did + "That is what done_when asks for.", false) }
             guard try until({ try self.trees().contains { $0.shows(done) } }) else { throw Stop(why: "all steps are done, but \"\(short(done))\" is not there") }
             return (did + "\"\(short(done))\" is there" + (before && !job.steps.isEmpty ? ", but it already was before, so that proves nothing." : "."), false)
         } catch {
@@ -42,6 +44,13 @@ final class Act {
             if app != nil, Rules.refuses(app) == nil, stop.near.isEmpty { text += "\n" + look("The window shows") }
             return (text, true)
         }
+    }
+
+    /// A job that ends with typing is a draft. What stands in the field now is the proof, so nobody has to look at the screen.
+    private func drafted(_ job: Job) -> String {
+        guard case .type(_, let field)? = job.steps.last?.move, let typedIn, let facts = try? typedIn.read()?.facts, !facts.isSecret, !facts.text.isEmpty else { return "" }
+        typed = facts.text
+        return "In \"\(short(field))\" stands now: \"\(short(facts.text, 200))\". "
     }
 
     private func look(_ title: String) -> String {
@@ -131,7 +140,11 @@ final class Act {
     }
 
     private func press(_ name: String, _ step: Job.Step) throws {
-        let (h, tree) = try hit("\"\(short(name))\"", step) { try Find.pressable(name, in: $0, inside: step.inside) }
+        let (h, tree) = try hit("\"\(short(name))\"", step) {
+            if let h = try Find.pressable(name, in: $0, inside: step.inside) { return h }
+            if let field = try Find.field(name, in: $0, inside: step.inside), field.exact { throw Stop(why: "\"\(short(name))\" is a field. Do not press it, use type with into") }
+            return nil
+        }
         let names = h.target.names + h.named.names, dialog = h.target.dialog
         if Rules.answersPermission(names) || (dialog ?? (tree.facts.isDialog ? tree : nil))?.asksPermission == true { throw Stop(why: Self.permission) }
         let verdict = Rules.judge(names, hints: h.target.facts.hints, content: Facts.content.contains(h.target.facts.role), dialog: dialog?.all.flatMap(\.facts.names) ?? [])

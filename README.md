@@ -185,7 +185,7 @@ Put the program into your app, and start your MCP client with it:
 
 ```bash
 ./build.sh   # makes build/mitten
-./test.sh    # 152 checks with a pretended Mac
+./test.sh    # 173 checks with a pretended Mac
 ```
 
 The tests control no app and need no permission. Among them: the focus moves away in the middle of typing, the wrong chat is open, a button
