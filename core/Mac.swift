@@ -51,8 +51,16 @@ struct Facts: Equatable {
     var isField: Bool { Self.fields.contains(role) }
     var isSecret: Bool { subrole == "AXSecureTextField" || role == "AXSecureTextField" }
     var isDialog: Bool { Self.dialogs.contains(role) || Self.dialogs.contains(subrole) }
-    /// What stands in a field. Some web fields give their hint as their value.
-    var text: String { value.map { $0 == placeholder ? "" : $0.trimmingCharacters(in: .newlines) } ?? "" }
+    /// What stands in a field. Some web fields give their hint as their value, and editors like the one of Discord keep an invisible letter
+    /// in an empty field.
+    var text: String {
+        guard let value else { return "" }
+        let seen = Self.visible(value)
+        return seen.trimmingCharacters(in: .whitespaces).isEmpty || ([placeholder].compactMap { $0 } + names).contains { Self.visible($0) == seen.trimmingCharacters(in: .whitespaces) } ? "" : seen
+    }
+    private static func visible(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { !["\u{FEFF}", "\u{200B}", "\u{2060}"].contains($0) })).trimmingCharacters(in: .newlines)
+    }
 }
 
 /// Why it stopped, in words for the model.
