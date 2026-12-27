@@ -17,6 +17,9 @@ enum Find {
         }
     }
 
+    static func value(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
+        try best(tree, name, inside) { s in ([s] + s.ups.prefix(2)).first { $0.facts.kind != nil } }
+    }
     /// Anything that has the name, for a right click or to drag it.
     static func thing(_ name: String, in tree: Seen, inside: String?) throws -> Hit? {
         try best(tree, name, inside) { $0.facts.isField || $0.up == nil ? nil : $0 }
