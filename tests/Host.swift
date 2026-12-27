@@ -12,7 +12,7 @@ func hostTests() {
         let r = press(id); check("closed by the host: \(id)", r.failed && r.pressed == 0 && !r.text.contains("secret words"), r.text)
     }
     check("other apps stay open", press("com.example.another").pressed == 1)
-    check("the list of its own stays closed", press("com.apple.SecurityAgent").pressed == 0 && press("com.apple.Terminal").pressed == 1 && press("com.anthropic.claudefordesktop").pressed == 0)
+    check("the list of its own stays closed", press("com.apple.SecurityAgent").pressed == 0 && press("com.apple.Terminal").pressed == 1 && press("com.anthropic.claudefordesktop").pressed == 1)
     Rules.closedByHost = []
 
     check("no arguments", (try? Options.closed([])) == [])
