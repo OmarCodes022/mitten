@@ -11,8 +11,8 @@ An MCP server with one tool. Claude, or another MCP client, uses your apps<br>by
 [Install](#install) · [What you can say](#what-you-can-say) · [How fast it is](#how-fast-it-is) · [Good to know](#good-to-know) · [Docs](#docs)
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="images/mitten-still.png">
-  <img src="images/mitten.webp" width="800" alt="A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/mitten-still.png">
+  <img src="docs/images/mitten.webp" width="800" alt="A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
 </picture>
 
 <sub>Drawn, with invented apps.</sub>
