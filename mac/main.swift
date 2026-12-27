@@ -11,6 +11,7 @@ do { Rules.closedByHost = try Options.closed(Array(CommandLine.arguments.dropFir
 }
 setvbuf(stdout, nil, _IOLBF, 0)
 let mac = RealMac()
+RealProgram.warmUp()
 Thread.detachNewThread {
     while let line = readLine() {
         let ask = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]

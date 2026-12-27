@@ -37,10 +37,40 @@ final class RealNode: Node {
     private static func box(_ a: AnyObject, _ b: AnyObject) -> CGRect? {
         var at = CGPoint.zero, size = CGSize.zero
         guard CFGetTypeID(a) == AXValueGetTypeID(), CFGetTypeID(b) == AXValueGetTypeID(),
-              AXValueGetValue(a as! AXValue, .cgPoint, &at), AXValueGetValue(b as! AXValue, .cgSize, &size), size.width > 0, size.height > 0 else { return nil }
+              AXValueGetValue(a as! AXValue, .cgPoint, &at), AXValueGetValue(b as! AXValue, .cgSize, &size), size.width > 0, size.height > 0,
+              [at.x, at.y, size.width, size.height].allSatisfy({ $0.isFinite && abs($0) < 1_000_000 }) else { return nil }
         return CGRect(origin: at, size: size)
     }
+    func place(_ box: CGRect) {
+        var at = box.origin, size = box.size
+        guard let p = AXValueCreate(.cgPoint, &at), let s = AXValueCreate(.cgSize, &size) else { return }
+        for (name, value) in [(kAXSizeAttribute, s), (kAXPositionAttribute, p), (kAXSizeAttribute, s)] { AXUIElementSetAttributeValue(it, name as CFString, value) }  // twice, because a size that hangs over the edge is cut
+    }
+    private func flag(_ name: String, _ yes: Bool) { AXUIElementSetAttributeValue(it, name as CFString, yes ? kCFBooleanTrue : kCFBooleanFalse) }
+    func hide(_ yes: Bool) { flag(kAXMinimizedAttribute, yes) }
+    func isHidden() -> Bool { it.get(kAXMinimizedAttribute) as? Bool ?? false }
+    func full(_ yes: Bool) { flag("AXFullScreen", yes) }
+    func isFull() -> Bool { it.get("AXFullScreen") as? Bool ?? false }
+    func close() -> Bool { it.element(kAXCloseButtonAttribute).map { AXUIElementPerformAction($0, kAXPressAction as CFString) != .attributeUnsupported } ?? false }
+    func raise() { AXUIElementPerformAction(it, kAXRaiseAction as CFString) }
+    func letters() -> Int { (it.get(kAXValueAttribute) as? String)?.count ?? (it.get(kAXNumberOfCharactersAttribute) as? Int) ?? 0 }
+    func address() -> String? { (it.get(kAXURLAttribute) as? URL)?.absoluteString ?? it.get(kAXDocumentAttribute) as? String }
+    func selected() -> String? {
+        if let text = it.get(kAXSelectedTextAttribute) as? String, !text.isEmpty { return text }
+        guard let range = it.get("AXSelectedTextMarkerRange") else { return nil }  // web pages have their own way
+        var out: AnyObject?
+        return AXUIElementCopyParameterizedAttributeValue(it, "AXStringForTextMarkerRange" as CFString, range, &out) == .success ? out as? String : nil
+    }
     func defaultButton() -> Node? { it.element(kAXDefaultButtonAttribute).map(RealNode.init) }
+
+    func ends() -> ClosedRange<Double>? {
+        guard let a = (it.get(kAXMinValueAttribute) as? NSNumber)?.doubleValue, let b = (it.get(kAXMaxValueAttribute) as? NSNumber)?.doubleValue, a < b else { return nil }
+        return a...b
+    }
+    func put(_ value: Double) -> Bool { canSet(kAXValueAttribute) && AXUIElementSetAttributeValue(it, kAXValueAttribute as CFString, value as CFNumber) == .success }
+    func date() -> Date? { it.get(kAXValueAttribute) as? Date }
+    func put(_ date: Date) -> Bool { canSet(kAXValueAttribute) && AXUIElementSetAttributeValue(it, kAXValueAttribute as CFString, date as CFDate) == .success }
+    func nudge(up: Bool) -> Bool { AXUIElementPerformAction(it, (up ? kAXIncrementAction : kAXDecrementAction) as CFString) == .success }
 
     private var actions: [String] { var a: CFArray?; return AXUIElementCopyActionNames(it, &a) == .success ? a as? [String] ?? [] : [] }
     private func canSet(_ name: String) -> Bool { var yes = DarwinBoolean(false); return AXUIElementIsAttributeSettable(it, name as CFString, &yes) == .success && yes.boolValue }
@@ -55,6 +85,15 @@ final class RealNode: Node {
         guard actions.contains(kAXShowMenuAction) else { return .no }
         return AXUIElementPerformAction(it, kAXShowMenuAction as CFString) == .success ? .yes : .unsure
     }
+    /// Written "Name:Close\nTarget:0x0\nSelector:(null)". The usual ones begin with AX.
+    private var custom: [(raw: String, name: String)] {
+        actions.filter { $0.hasPrefix("Name:") }.compactMap { raw in
+            var text: CFString?
+            return AXUIElementCopyActionDescription(it, raw as CFString, &text) == .success ? (raw, text as String? ?? "") : nil
+        }.filter { !$0.name.isEmpty }
+    }
+    func extras() -> [String] { custom.map(\.name) }
+    func perform(_ extra: String) -> Bool { custom.first { $0.name == extra }.map { AXUIElementPerformAction(it, $0.raw as CFString) == .success } ?? false }
     func reveal() { AXUIElementPerformAction(it, "AXScrollToVisible" as CFString) }
 
     func focus() { AXUIElementSetAttributeValue(it, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
@@ -65,6 +104,7 @@ final class RealNode: Node {
         guard let back = it.get(kAXSelectedTextRangeAttribute), CFGetTypeID(back) == AXValueGetTypeID(), AXValueGetValue(back as! AXValue, .cfRange, &now) else { return false }
         return now.location == new.location && now.length == new.length
     }
+    func write(_ text: String) -> Bool { canSet(kAXValueAttribute) && AXUIElementSetAttributeValue(it, kAXValueAttribute as CFString, text as CFString) == .success }
     func insert(_ text: String) -> Bool {
         canSet(kAXSelectedTextAttribute) && AXUIElementSetAttributeValue(it, kAXSelectedTextAttribute as CFString, text as CFString) != .attributeUnsupported
     }

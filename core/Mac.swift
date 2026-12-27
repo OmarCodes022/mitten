@@ -3,9 +3,23 @@ import Foundation
 
 /// What the tool needs from a Mac. The real one is in mac/, the pretended one in tests/.
 protocol Mac: AnyObject {
-    func program(_ name: String) throws -> Program
+    func program(_ name: String, opens: Bool) throws -> Program  // opens: when it does not run yet
     /// The windows that can be seen now, the one in front first.
     func screen() throws -> [(app: Program, box: CGRect)]
+    /// The names of apps that only have windows elsewhere: on another desktop, or minimized.
+    func elsewhere() -> [String]
+    func room(at place: CGPoint) -> CGRect?   // of the display there, without the menu bar and the Dock
+    func isFile(_ path: String) -> Bool
+    func clipboard() -> Any                   // all that is copied
+    func restore(_ old: Any)
+    func copies() -> Int                      // goes up each time that anybody copies something
+    func copy(file: String)
+    func icons(everywhere: Bool) throws -> [Icon]  // at the right of the menu bar. everywhere: also on bars that look the same
+    /// Another way to bring folded or hidden icons into sight, each time the next one. false when there is none left.
+    func unfold(_ icon: Icon, _ attempt: Int) -> Bool
+    func fold()                               // the mouse goes back
+    func panels() -> [(id: Int, program: Program)]  // what icons have opened, above the windows
+    func answers(within seconds: Double)      // how long an app gets for one answer
     var now: Double { get }
     func sleep(_ seconds: Double)
 }
@@ -14,18 +28,26 @@ protocol Program: AnyObject {
     var id: String { get }        // bundle id
     var name: String { get }
     var isRegular: Bool { get }   // has a place in the Dock
+    var isNew: Bool { get }       // was only opened for this job
+    var isPanel: Bool { get }     // only what an icon has opened, not the app itself
     func windows() throws -> [Node]  // the one with the focus first
     func menuBar() throws -> Node?
     func focused() throws -> Node?   // asked anew each time
     func isFront() -> Bool
+    func picture(in box: CGRect) -> Painted?  // of a window, nil when there may be none
+    /// The name of a program that runs in one of its terminals, besides the shell that waits for a command. nil when there is none.
+    func inTerminal() -> String?
     func bringToFront()
-    func key(_ key: Key)
+    func key(_ chord: Chord)
     func type(_ text: String)     // as key events, to this program only
     func softReturn()             // a new line that sends nothing
     func menus() -> [Node]        // what a right click has opened
     func at(_ place: CGPoint) -> Node?  // what lies there on the screen, if it belongs to this program
     func rightClick(_ place: CGPoint)
-    func scroll(_ way: Way, _ place: CGPoint)     // about half a page
+    func click(_ place: CGPoint, _ how: How, _ seconds: Double)  // seconds: how long it is held
+    func letGo()                  // the mouse goes back, when hover has left it somewhere
+    func draw(_ line: [CGPoint])
+    func scroll(_ way: Way, _ place: CGPoint, _ far: Double)  // in points
     func drag(_ from: CGPoint, _ to: CGPoint)     // with the mouse of the user, which goes back afterwards
 }
 
@@ -37,17 +59,34 @@ protocol Node: AnyObject {
     func canPress() -> Bool
     func press() -> Pressed
     func showMenu() -> Pressed
+    func extras() -> [String]     // what else the app offers for it, in its own words
+    func perform(_ extra: String) -> Bool
     func reveal()                 // scrolls it into sight, where the app can do that
     func focus()
     func select(_ range: NSRange) -> Bool  // true when it reads back as asked
     func insert(_ text: String) -> Bool    // over the selection, without the keyboard
+    func write(_ text: String) -> Bool     // instead of all that stands in it, also on a web page behind other apps
     func defaultButton() -> Node?          // of a window
+    func ends() -> ClosedRange<Double>?    // of a slider
+    func put(_ value: Double) -> Bool
+    func date() -> Date?                   // of a field for a date
+    func put(_ date: Date) -> Bool
+    func nudge(up: Bool) -> Bool           // one step more or less
     func frame() -> CGRect?                // on the screen, from the top
+    func place(_ box: CGRect)     // of a window, like all below
+    func hide(_ yes: Bool)
+    func isHidden() -> Bool
+    func full(_ yes: Bool)
+    func isFull() -> Bool
+    func close() -> Bool
+    func raise()
+    func letters() -> Int         // how many stand in a field, also in one for a secret. Never which
+    func address() -> String?              // of a web page
+    func selected() -> String?             // the text that is marked in it
 }
 
-enum Pressed { case yes, no, unsure }
+enum Pressed: Error { case yes, no, unsure }
 enum Way: String, CaseIterable { case up, down, left, right }
-enum Key: String, CaseIterable { case enter = "return", escape, up, down, left, right }
 
 struct Facts: Equatable {
     var role = "", subrole = "", names: [String] = [], hints: [String] = []
@@ -55,8 +94,7 @@ struct Facts: Equatable {
 
     static let fields: Set = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
     static let content: Set = ["AXLink", "AXRow", "AXCell", "AXStaticText", "AXHeading", "AXImage", "AXGroup", "AXOutlineRow"]
-    static let lists: Set = ["AXList", "AXTable", "AXOutline", "AXRow", "AXCell", "AXGrid", "AXBrowser"]
-    static let controls: Set = ["AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXTab", "AXDisclosureTriangle", "AXSwitch", "AXToggle"]
+    static let controls: Set = ["AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXTab", "AXDisclosureTriangle", "AXSwitch", "AXToggle", "AXSlider", "AXIncrementor"]
     static let dialogs: Set = ["AXSheet", "AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog", "AXApplicationAlert"]
 
     var isField: Bool { Self.fields.contains(role) }
