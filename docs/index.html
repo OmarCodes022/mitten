@@ -42,7 +42,6 @@
     </g>
   </symbol>
   <symbol id="tile" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#1f4f49"/><use href="#hand" x="56" y="78" width="370" height="370"/></symbol>
-  <symbol id="kettle" viewBox="0 0 100 100"><rect width="100" height="100" rx="12" fill="#e8795a"/><circle cx="86" cy="24" r="3.4" fill="#fff" opacity=".6"/><circle cx="82" cy="16" r="4.4" fill="#fff" opacity=".35"/><path d="M30 44a20 17 0 0 1 40 0" fill="none" stroke="#7d3426" stroke-width="5" stroke-linecap="round"/><path d="M66 56l16-16" stroke="#fff1d6" stroke-width="9" stroke-linecap="round"/><path d="M27 78a23 32 0 0 1 46 0z" fill="#fff1d6"/><circle cx="50" cy="43" r="4" fill="#7d3426"/><rect x="24" y="74" width="52" height="7" rx="3.5" fill="#7d3426"/></symbol>
 </svg>
 
 <header id="top">
@@ -58,31 +57,11 @@
     <svg class="big" aria-hidden="true"><use href="#plain"/></svg>
   </div>
   <div class="wide">
-    <div class="scene play" id="scene" role="img" aria-label="You ask for some Quiet Kettles. One call goes to an app called Tunes: type the artist into Search, press return, press Shuffle. The music plays, and the answer is: Done, 3 steps.">
-      <div aria-hidden="true">
-        <div class="call">
-          <div class="call-top">act <span>one call</span></div>
-          <ol>
-            <li><i>app</i><b>"Tunes"</b></li>
-            <li class="step" style="--at:1.9s;--for:1.3s"><i>type</i><b>"Quiet Kettles"</b><i>into</i><b>"Search"</b></li>
-            <li class="step" style="--at:2.6s;--for:.6s"><i>key</i><b>return</b></li>
-            <li class="step" style="--at:4.4s;--for:1.6s"><i>press</i><b>"Shuffle"</b><i>when</i><b>"Quiet Kettles"</b></li>
-            <li class="step" style="--at:5.1s;--for:.6s"><i>done_when</i><b>"Pause"</b></li>
-          </ol>
-        </div>
-        <div class="answer">Done: 3 steps. "Pause" is there.</div>
-      </div>
-      <div class="app" aria-hidden="true">
-        <div class="bar"><i></i><i></i><i></i><span>Tunes</span></div>
-        <div class="inside">
-          <div class="search"><span>Quiet Kettles</span></div>
-          <div class="artist"><svg><use href="#kettle"/></svg><strong>Quiet Kettles</strong><div class="shuffle">Shuffle<svg><use href="#hand"/></svg></div></div>
-          <ol class="songs"><li>Slow Boil <span>3:12</span></li><li>Second Cup <span>2:47</span></li><li class="on">Kitchen Light <span>4:05</span></li></ol>
-        </div>
-        <div class="player"><span>Kitchen Light</span><b>Pause</b></div>
-      </div>
-    </div>
-    <p>Drawn, with an invented app. <button type="button" id="again" hidden>Play it again</button></p>
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="images/mitten-still.png">
+      <img class="film" src="images/mitten.webp" width="1200" height="675" fetchpriority="high" alt="The film. A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
+    </picture>
+    <p class="drawn">Drawn, with invented apps.</p>
   </div>
 </header>
 <div class="cuff" aria-hidden="true"></div>
@@ -183,9 +162,6 @@
 
 <script>
 {
-  const scene = document.getElementById('scene'), again = document.getElementById('again')
-  again.hidden = matchMedia('(prefers-reduced-motion: reduce)').matches
-  again.onclick = () => { scene.classList.remove('play'); void scene.offsetWidth; scene.classList.add('play') }
   for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
     const code = document.getElementById(button.dataset.copy)
     try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied' }
