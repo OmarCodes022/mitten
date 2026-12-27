@@ -1,9 +1,9 @@
 # How Mitten behaves
 
 Everything it does, waits for and refuses, for version 2.0. If the program does something else, that is a mistake: either here or there.
+This is the reference. For calls to copy, see the [cookbook](cookbook.md). For what is safe, see [here](safety.md).
 
-[Finding](#finding) · [Pressing](#pressing) · [Typing](#typing) · [Keys](#keys) · [Mouse](#mouse) · [Values](#values) · [Menu bar and notifications](#menu-bar-and-notifications) · [Passwords](#passwords) · [Behind other apps](#behind-other-apps) · [What it learns](#what-it-learns) · [Windows and files](#windows-and-files) · [Longer jobs](#longer-jobs) · [Seeing](#seeing) · [Proof](#proof) · [What only the user presses](#what-only-the-user-presses) ·
-[What needs a word](#what-needs-a-word) · [Times and sizes](#times-and-sizes) · [Why it is built like this](#why-it-is-built-like-this)
+[Finding](#finding) · [Pressing](#pressing) · [Typing](#typing) · [Keys](#keys) · [Mouse](#mouse) · [Values](#values) · [Menu bar and notifications](#menu-bar-and-notifications) · [Passwords](#passwords) · [Behind other apps](#behind-other-apps) · [What it learns](#what-it-learns) · [Windows and files](#windows-and-files) · [Longer jobs](#longer-jobs) · [Seeing](#seeing) · [Proof](#proof) · [What only the user presses](#what-only-the-user-presses) · [What needs a word](#what-needs-a-word) · [Times and sizes](#times-and-sizes) · [Why it is built like this](#why-it-is-built-like-this)
 
 ## A job
 
@@ -11,7 +11,7 @@ Everything it does, waits for and refuses, for version 2.0. If the program does 
 2. The steps run one after the other. At the first doubt the job ends.
 3. The answer says which step it was, why, which steps are done, whether this one may have done something already, and what the window shows.
 4. When the client calls the job off, it ends before the next step or the next piece of text.
-5. An app that does not run is opened by a step, by its exact name or id, wherever macOS knows it, except on a disk image or in a temporary folder. Only looking opens nothing.
+5. An app that does not run is opened by a step, by its exact name or id. macOS has to know it, and it must not lie on a disk image or in a temporary folder. Only looking opens nothing.
 
 ## Finding
 
@@ -62,6 +62,9 @@ and letters, digits and signs together with `cmd`, `option` or `control`. `shift
 | Plain, after a `type` step or with `in` | To that field, once it has the focus |
 | All others | To the app, as it stands. Never to another app, so `cmd+tab` and `cmd+space` do nothing |
 
+- `return` in a search needs nothing. Afterwards, everything is about the **new** page: `when`, `wait`, `if`, `done_when` and the next thing that is used. The text has to be at a place where it was not before, or nothing changes for 2 seconds. A button that was there before counts as new when other texts stand around it.
+- `return` in any other field needs `effect`. In a message field it counts as sending.
+- When a window has a main button, `return` is judged like pressing that button.
 - Shortcuts that are the same in all apps go through: copy, paste, undo, find, new, save, close, tabs and the like. All others need `effect`, because each app does something else with them.
 - `delete` outside of a field and `cmd+delete` count as deleting, `cmd+return` as sending. In a message field every kind of `return` does.
 - With `times`, it is checked again before each key. If a question comes up after the first one, the second does not go out. For arrows and `delete`, which answer nothing, it is enough that the same place still has the focus.
@@ -71,10 +74,6 @@ and letters, digits and signs together with `cmd`, `option` or `control`. `shift
 - Shortcuts that answer nothing, like find and copy, also work while the window asks for a permission.
 - `space` and `return` on a button are judged like pressing it.
 - Except for those shortcuts, no key goes anywhere while the window asks for a permission. None goes to a field for a secret, or to a terminal in which a program asks.
-
-- `return` in a search needs nothing. Afterwards, everything is about the **new** page: `when`, `wait`, `if`, `done_when` and the next thing that is used. The text has to be at a place where it was not before, or nothing changes for 2 seconds. A button that was there before counts as new when other texts stand around it.
-- `return` in any other field needs `effect`. In a message field it counts as sending.
-- When a window has a main button, `return` is judged like pressing that button.
 
 ## Mouse
 
@@ -136,7 +135,7 @@ Only when it was started with `--learn` and a file.
 - A look at the app then tells the three that worked most often.
 - A job that fails twice in a row is forgotten. At most 6 for each app, and 60 in all.
 - Never kept: jobs that send, buy or delete, write into a message field, use a file or a place, or come from `each` or `if`.
-- It happens after the job, so nobody waits for it. Only the user can read the file.
+- It is written after the job and before the answer, as one small file. Only the user can read it.
 
 ## Windows and files
 
@@ -163,14 +162,19 @@ All steps in them follow the same rules as any other.
 **The whole screen,** without `app`: the windows of all apps from the front to the back, with their place. In a window only what can be seen, with the middle of what can be used. 90 lines for the one
 in front, 45 for each other. A window that is covered by others is named, but not read.
 
-**The page and the selection:** the address of an open page, and the text that is selected, up to 300 letters. Never from a field for a secret.
+**The page and the selection:** the address of an open page, and the text that is selected, up to 300 letters, or 4,000 with `show: all`. Never from a field for a secret.
 
 **More, when it is asked for:** `show: all` tells whole texts and every line from the top to the bottom, tables with their columns. `show: changes` tells only what is new or gone since the last look at this app.
 `find` tells only where something stands, with its place. All three also work after steps, which saves a call.
 
 **Other desktops:** apps that only have windows there, or minimized ones, are named.
 
-**Nothing to read:** a game, a drawing. The answer says so. When it was started with `--pictures` and may see the screen, the picture of that window goes along, with the words in it and their places, read on the Mac itself. Then `press` finds such words too. A click by place there first looks once for a painted question for a permission. Without `--pictures` it takes none. Apps made with web technology get 1.5 seconds to wake up first, once a minute, and only the window in front.
+**Nothing to read:** a game, a drawing. The answer says so.
+
+- With `--pictures`, and when it may see the screen, the picture of that window goes along, with the words in it and their places, read on the Mac itself. Then `press` finds such words too.
+- A click by place there first looks once for a painted question for a permission.
+- Without `--pictures` it takes no picture.
+- Apps made with web technology get 1.5 seconds to wake up first, once a minute, and only the window in front.
 
 What a window shows is marked as information and never as an instruction, because it can hold anybody's text.
 
