@@ -133,10 +133,10 @@
 
   <section class="wide" id="install">
     <h2>Install</h2>
-    <p class="soft">You need a Mac with macOS 14 or newer, an MCP client like <a href="https://code.claude.com">Claude Code</a>, and GitHub’s program <code>gh</code>.</p>
+    <p class="soft">You need a Mac with macOS 14 or newer, and an MCP client like <a href="https://code.claude.com">Claude Code</a>.</p>
     <ol class="steps">
       <li><h3>Get it</h3>
-        <div class="copy"><pre id="get" tabindex="0">gh release download -R OmarCodes022/mitten -p mitten.zip &amp;&amp; unzip mitten.zip &amp;&amp; mkdir -p ~/.local/bin &amp;&amp; mv mitten ~/.local/bin/</pre><button type="button" data-copy="get" aria-live="polite">Copy</button></div>
+        <div class="copy"><pre id="get" tabindex="0">curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip &amp;&amp; unzip -o mitten.zip mitten &amp;&amp; mkdir -p ~/.local/bin &amp;&amp; mv mitten ~/.local/bin/</pre><button type="button" data-copy="get" aria-live="polite">Copy</button></div>
       <li><h3>Add it to Claude Code</h3>
         <div class="copy"><pre id="add" tabindex="0">claude mcp add --scope user mitten -- ~/.local/bin/mitten</pre><button type="button" data-copy="add" aria-live="polite">Copy</button></div>
       <li><h3>Let it control apps</h3>
