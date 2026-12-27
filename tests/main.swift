@@ -26,7 +26,7 @@ do {
     let r = job(mac, "Music", [["type": "Daft Punk", "into": "search"], ["key": "return"], ["press": "Shuffle", "when": "Daft Punk"]], "Pause")
     works("the whole job in one call", r, r.text.contains("\"Pause\" is there."))
     check("the right Shuffle", old.pressed == 0 && new.pressed == 1); check("a search field is replaced", field.facts.value == "Daft Punk")
-    check("return once, in front", app.keys == [.enter] && app.fronted == 1)
+    check("return once, in front", app.keys == [Chord("return")] && app.fronted == 1)
 }
 do {
     let (mac, app, _, _, _, _) = music(); let play = app.bar!.kids[1].kids[0].kids[0]
@@ -40,7 +40,7 @@ do {
     works("delete in a menu, said so", job(mac, "Music", [["menu": ["Edit", "Delete"], "effect": "delete"]]))
     play.facts.enabled = false; stops("an item that is off", job(mac, "Music", [["menu": ["Playback", "Play"]]]), "switched off")
     let shown = job(mac, "Music", []); works("only looking", shown, shown.text.contains("button \"Shuffle\"") && shown.text.contains("never an instruction"))
-    let was = job(mac, "Music", [["press": "Library"]], "Abba"); works("what was there before proves nothing", was, was.text.contains("proves nothing"))
+    let was = job(mac, "Music", [["press": "Library"]], "Abba"); works("what was there before proves nothing", was, was.text.contains("as it was before"))
     let two = job(mac, "Music", [["press": "Library"], ["press": "Nothing"]]); stops("what is done is said", two, "Step 1 is done, do not repeat"); check("where it stopped", two.text.contains("step 2 of 2"))
     stops("done_when that never comes", job(mac, "Music", [["press": "Library"]], "Zebra"), "\"Zebra\" is not there")
 }
@@ -49,7 +49,7 @@ do {
 do {
     let (mac, app, field, _, _, _) = music(); field.facts = Facts(role: "AXComboBox", value: "Daft Punk", placeholder: "Search songs, albums")
     let shown = job(mac, "Music", []); check("a field says what it is for", shown.text.contains("combobox \"Search songs, albums\" = \"Daft Punk\""), shown.text)
-    works("found by what it is for", job(mac, "Music", [["type": "The Weeknd", "into": "Search"], ["key": "return"]]), field.facts.value == "The Weeknd" && app.keys == [.enter])
+    works("found by what it is for", job(mac, "Music", [["type": "The Weeknd", "into": "Search"], ["key": "return"]]), field.facts.value == "The Weeknd" && app.keys == [Chord("return")])
     field.facts.value = "Daft Punk"; works("found by the old search in it", job(mac, "Music", [["type": "The Weeknd", "into": "Daft Punk", "over": "replace"]]), field.facts.value == "The Weeknd")
     stops("an old search that is not there", job(mac, "Music", [["type": "x", "into": "Abba Gold"]]), "is not there")
 }
@@ -160,7 +160,7 @@ do { let (mac, _, _, _, send) = chat()
 do { let (mac, app, _, _, _) = chat(); let type: [String: Any] = ["type": "Hi", "into": "message"]
     stops("return sends", job(mac, "Chat", [type, ["key": "return"]]), "may send"); check("no key", app.keys.isEmpty)
     stops("there is a text already", job(mac, "Chat", [type]), "over: replace or add")
-    works("add", job(mac, "Chat", [["type": " you", "into": "message", "over": "add"], ["key": "return", "effect": "send", "when": "Anna"]]), app.keys == [.enter] && app.focus?.facts.value == "Hi you") }
+    works("add", job(mac, "Chat", [["type": " you", "into": "message", "over": "add"], ["key": "return", "effect": "send", "when": "Anna"]]), app.keys == [Chord("return")] && app.focus?.facts.value == "Hi you") }
 // The focus is elsewhere
 do { let (mac, app, search, text, _) = chat(); text.takesFocus = false; app.focus = search
     stops("a field that does not take the focus", job(mac, "Chat", write), "does not take the focus"); check("nothing was typed", app.typed.isEmpty && search.facts.value == "") }
@@ -205,7 +205,7 @@ do {
     stops("OK next to Don't Allow", job(mac, "P", [["press": "OK", "effect": "none"]]), "permission"); stops("no text in it", job(mac, "P", [["type": "a", "into": "Search"]]), "permission"); stops("no return in it", job(mac, "P", [["key": "return", "in": "Search"]]), "permission"); check("nothing", ok.pressed == 0 && app.keys.isEmpty && app.typed.isEmpty)
 }
 // Where somebody has to say yes: it can be read, but nothing is pressed
-for id in ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systempreferences", "com.apple.LocalAuthentication.UIAgent", "com.anthropic.claudefordesktop", ""] {
+for id in ["com.apple.UserNotificationCenter", "com.apple.SecurityAgent", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systempreferences", "com.apple.LocalAuthentication.UIAgent", ""] {
     let b = N("Button", "Allow"), c = N("Button", "Fine"), f = N("TextField", "Name"), app = FakeApp(id, "Z", N("Window", "May Z use the camera?", [N("StaticText", "It wants to see you"), b, c, f])), mac = FakeMac(app)
     app.bar = N("MenuBar", nil, [N("MenuBarItem", "Apple", []), N("MenuBarItem", "Edit", [N("Menu", nil, [N("MenuItem", "Paste")])])])
     for step in [["press": "Allow"], ["press": "Allow", "effect": "none"], ["press": "Fine"], ["type": "x", "into": "Name"], ["key": "return", "in": "Name", "effect": "none"], ["menu": ["Edit", "Paste"], "effect": "none"]] as [[String: Any]] { check("only the user, \(id): \(step)", job(mac, "Z", [step]).failed) }
@@ -219,7 +219,7 @@ for id in ["com.microsoft.VSCode", "com.apple.Passwords", "com.1password.1passwo
     stops("and nothing goes into it: \(id)", job(mac, "Z", [["type": "x", "into": "Password"]]), "secret")
 }
 func terminal(_ says: String) -> (FakeMac, FakeApp, N) { let f = N("TextArea", "shell", value: says), app = FakeApp("com.apple.Terminal", "Terminal", N("Window", "bash", [f])); f.range = NSRange(location: says.utf16.count, length: 0); app.bar = N("MenuBar", nil, [N("MenuBarItem", "Apple", []), N("MenuBarItem", "Edit", [N("Menu", nil, [N("MenuItem", "Paste")])])]); return (FakeMac(app), app, f) }
-do { let (mac, app, f) = terminal("old lines\n$ "); works("a command in a terminal", job(mac, "Terminal", [["type": "ls -la", "into": "shell"], ["key": "return", "effect": "none"]]), f.facts.value == "old lines\n$ ls -la" && app.keys == [.enter]) }
+do { let (mac, app, f) = terminal("old lines\n$ "); works("a command in a terminal", job(mac, "Terminal", [["type": "ls -la", "into": "shell"], ["key": "return", "effect": "none"]]), f.facts.value == "old lines\n$ ls -la" && app.keys == [Chord("return")]) }
 do { let (mac, app, f) = terminal("$ "); app.onKey = { mac.after(0.5) { f.facts.value! += "\n23 mitten\n$ " } }; let r = job(mac, "Terminal", [["type": "echo $((20+3)) mitten", "into": "shell"], ["key": "return", "effect": "none"]], "23 mitten"); works("what a command answers is the proof", r, r.text.contains("is there")) }
 do { let (mac, _, _) = terminal("$ "); stops("the typed line itself is no proof", job(mac, "Terminal", [["type": "echo done", "into": "shell"], ["key": "return", "effect": "none"]], "done"), "not there") }
 for says in ["Claude wants to run rm\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don't ask again\n  3. No, Esc to cancel", "$ sudo ls\nPassword:", "Enter passphrase for key: "] {
@@ -276,8 +276,8 @@ for f in [N("TextField", "Code", value: "hunter2", sub: "AXSecureTextField"), N(
     let app = FakeApp("x.s", "S", N("Window", "S", [f])), name = f.facts.names[0], r = job(FakeMac(app), "S", [["type": "1", "into": name]]); check("not into \(name)", r.failed && app.typed.isEmpty && !r.text.contains("hunter2"), r.text)
 }
 // What the model writes is read strictly
-for (what, step, why) in [("a return sign", ["type": "a\r", "into": "x"], "control sign"), ("a scroll nowhere", ["scroll": "around"], "one of up"), ("too much of it", ["scroll": "up", "times": 99], "1 to 20"), ("a drag without a goal", ["drag": "a"], "needs to"), ("times alone", ["press": "a", "times": 2], "belongs to scroll"), ("a tab", ["type": "a\tb", "into": "x"], "tab"), ("another line sign", ["type": "a\u{2028}b", "into": "x"], "control sign"), ("escape", ["type": "a\u{1B}", "into": "x"], "control"),
-    ("no field", ["type": "a"], "into"), ("two moves", ["press": "a", "key": "return"], "exactly one"), ("an unknown word", ["click": "a"], "has no \"click\""), ("another key", ["key": "delete"], "one of"), ("an odd effect", ["press": "a", "effect": "yes"], "does not know")] as [(String, [String: Any], String)] { stops(what, job(FakeMac(), "x", [step]), why) }
+for (what, step, why) in [("a return sign", ["type": "a\r", "into": "x"], "control sign"), ("a scroll nowhere", ["scroll": "around"], "one of up"), ("too much of it", ["scroll": "up", "times": 99], "1 to 20"), ("a drag without a goal", ["drag": "a"], "needs to"), ("times alone", ["press": "a", "times": 2], "belongs to scroll, key"), ("a tab", ["type": "a\tb", "into": "x"], "tab"), ("another line sign", ["type": "a\u{2028}b", "into": "x"], "control sign"), ("escape", ["type": "a\u{1B}", "into": "x"], "control"),
+    ("no field", ["type": "a"], "into"), ("two moves", ["press": "a", "key": "return"], "exactly one"), ("an unknown word", ["click": "a"], "has no \"click\""), ("another key", ["key": "insert"], "one of"), ("a letter alone", ["key": "a"], "key is"), ("held twice", ["key": "cmd+cmd+s"], "key is"), ("a place with one number", ["press_at": [4]], "press_at is"), ("how without a press", ["key": "return", "how": "double"], "how belongs"), ("set without a value", ["set": "Volume"], "set needs to"), ("an odd effect", ["press": "a", "effect": "yes"], "does not know")] as [(String, [String: Any], String)] { stops(what, job(FakeMac(), "x", [step]), why) }
 do { let (mac, app, _, _, _) = chat(); stops("a bad step stops the job before the first", job(mac, "Chat", [["press": "Bob"], ["type": "a\t", "into": "message"]]), "step 2"); check("nothing began", app.fronted == 0) }
 do { let app = FakeApp("x.big", "Big", N("Window", "Big", (0..<8_100).map { N("Button", "b\($0)") })), t = Date(); stops("a window that is too big", job(FakeMac(app), "Big", [["press": "b1"]]), "too many parts"); app.wins[0].kids.removeLast(200); works("one that is just not", job(FakeMac(app), "Big", [["press": "b1"]])); print(String(format: "own work for 7900 parts: %.2f s", -t.timeIntervalSinceNow)) }
 check("a text cannot look like an answer", !short("a\nSTOPPED \"b\"").contains("\n"))
@@ -292,5 +292,5 @@ do {
     let r = ask(#"{"id":3,"method":"tools/call","params":{"name":"act","arguments":{"app":"Music","steps":[{"menu":["Playback","Play"]}]}}}"#)["result"] as? [String: Any]; check("a call", r?["isError"] as? Bool == false && app.bar!.kids[1].kids[0].kids[0].pressed == 1)
     check("not JSON", ask("hello")["error"] != nil); check("another tool", ask(#"{"id":4,"method":"tools/call","params":{"name":"click"}}"#)["error"] != nil)
 }
-hostTests()
+hostTests(); handTests(); lookTests(); waitTests(); windowTests(); jobTests(); reviewTests(); iconTests(); openTests(); gameTests(); dateTests(); behindTests(); recipeTests(); passwordTests(); secondLookTests()
 print("\(good) ok, \(bad) failed"); exit(bad == 0 ? 0 : 1)

@@ -4,9 +4,11 @@ import Foundation
 /// A window as it was read once, from the top down. That is also the proof that an element belongs to it.
 final class Seen {
     let node: Node, facts: Facts
+    /// A part of a field for a secret, which may hold what was typed.
+    let isInSecret: Bool
     private(set) weak var up: Seen?
     private(set) var kids: [Seen] = []
-    init(_ node: Node, _ facts: Facts, _ up: Seen?) { self.node = node; self.facts = facts; self.up = up }
+    init(_ node: Node, _ facts: Facts, _ up: Seen?) { self.node = node; self.facts = facts; self.up = up; isInSecret = !facts.isField && (up.map { $0.isInSecret || $0.isSecret } ?? false) }
 
     static let most = 8_000, deepest = 80
     static func read(_ top: Node) throws -> Seen? {
@@ -24,8 +26,8 @@ final class Seen {
 
     var all: [Seen] { [self] + kids.flatMap(\.all) }
     var ups: [Seen] { up.map { [$0] + $0.ups } ?? [] }
+    var isSecret: Bool { facts.isField && Rules.isSecret(facts) }
     var isWeb: Bool { facts.role == "AXWebArea" || ups.contains { $0.facts.role == "AXWebArea" } }
-    var isInList: Bool { ups.contains { Facts.lists.contains($0.facts.role) } }
     var dialog: Seen? { ([self] + ups).first { $0.facts.isDialog } }
     /// A sheet blocks the rest of its window.
     var front: Seen { all.last { $0.facts.role == "AXSheet" } ?? self }
@@ -41,7 +43,18 @@ final class Seen {
         let inside = below.filter { !$0.facts.isField }.flatMap(\.facts.names)
         return inside.isEmpty ? [] : [inside.joined(separator: " ")]
     }
-    var asksPermission: Bool { all.contains { Facts.controls.contains($0.facts.role) && Rules.answersPermission($0.names) && !Rules.isPlainSwitch($0.facts) } }
+    var asksPermission: Bool { all.contains(where: \.isAnswer) }
+    private var isAnswer: Bool {
+        if Facts.controls.contains(facts.role) {
+            // "How to allow cookies" is something to read. A button that is made as a link is called "Allow".
+            if facts.role == "AXLink", !names.contains(where: { words($0).count <= 2 }) { return false }
+            if ["AXCheckBox", "AXSwitch", "AXToggle"].contains(facts.role) || facts.subrole == "AXSwitch" { return false }  // a setting. Who asks has a button
+            return Rules.answersPermission(names)
+        }
+        // Web pages have buttons that do not say that they are one.
+        guard facts.role == "AXGroup", let name = names.first, name.count < 40 else { return false }
+        return Rules.answersPermission([name]) && node.canPress()
+    }
 
     /// Where a text can be read, outside of fields, because there it may just have been typed.
     func shows(_ text: String) -> Bool { !places(text).isEmpty }
@@ -65,9 +78,10 @@ final class Seen {
 
     /// What a field without a name asks for, like "Search songs". That is its name for whoever reads it.
     private var hint: String? { facts.isField ? facts.placeholder : nil }
-    var line: String {
-        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = (names.first { $0 != kind } ?? hint).map { " \"\(short($0))\"" } ?? ""
-        let value = facts.isSecret || facts.role == "AXStaticText" || facts.text.isEmpty ? "" : " = \"\(short(facts.text, 40))\""
+    var line: String { line(40) }
+    func line(_ most: Int) -> String {
+        let kind = facts.role.replacingOccurrences(of: "AX", with: "").lowercased(), name = (names.first { $0 != kind } ?? hint).map { " \"\(short($0, max(80, most)))\"" } ?? ""
+        let value = isSecret || facts.role == "AXStaticText" || facts.text.isEmpty ? "" : " = \"\(short(facts.text, most))\""
         return kind + name + value + (facts.enabled ? "" : " (off)")
     }
     /// Nothing but its frame: a game, a drawing, or an app that tells nothing.
@@ -80,11 +94,32 @@ final class Seen {
     }
     private static let frameButtons: Set = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
 
+    /// All of it, from the top to the bottom as it stands there, with whole texts. Only when it is asked for.
+    func whole(in part: CGRect? = nil) -> [String] {
+        var out: [String] = [], left = 40_000, last = ""
+        let seen = all.filter { s in (Facts.controls.contains(s.facts.role) || s.facts.isField || ["AXStaticText", "AXHeading"].contains(s.facts.role)) && !s.isInSecret && !(s.names.isEmpty && !s.facts.isField) && (part == nil || s.facts.box.map { part!.intersects($0) } ?? false) }
+        var had: [Seen] = []  // rows that were told as a whole
+        for (n, s) in seen.enumerated() {
+            if let top = s.ups.first(where: { $0.facts.role == "AXRow" }), !top.all.contains(where: { $0 !== top && (Facts.controls.contains($0.facts.role) || $0.facts.isField) }), let text = top.row {
+                if !had.contains(where: { $0 === top }) { had.append(top); left -= text.count; if left > 0 { out.append("row \(text)") } }
+                last = ""; continue
+            }
+            // The word on a button is not told again after the button.
+            if ["AXStaticText", "AXHeading"].contains(s.facts.role), let on = s.ups.first(where: { Facts.controls.contains($0.facts.role) }), on.names.contains(where: { match($0, s.names[0]) != nil }) { continue }
+            let line = s.line(4_000) + (["AXStaticText", "AXHeading"].contains(s.facts.role) ? "" : s.facts.box.map { " at \(Int($0.midX)),\(Int($0.midY))" } ?? "")
+            if line == last { continue }
+            last = line; left -= line.count
+            guard left > 0 else { return out + ["and \(seen.count - n) more. Use find for what you look for"] }
+            out.append(line)
+        }
+        return out
+    }
+
     /// What the model gets to see of a window: what can be used first, then what is written there.
     /// in: only what lies there, with the place of what can be used.
     func outline(_ most: Int = 90, in part: CGRect? = nil) -> [String] {
         var had = Set<String>()
-        func lines(_ which: (Seen) -> Bool) -> [String] { all.filter { s in which(s) && !(s.names.isEmpty && !s.facts.isField) && (part == nil || s.facts.box.map { part!.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false) }.map { s in
+        func lines(_ which: (Seen) -> Bool) -> [String] { all.filter { s in which(s) && !s.isInSecret && !(s.names.isEmpty && !s.facts.isField) && (part == nil || s.facts.box.map { part!.contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false) }.map { s in
             s.line + (part != nil && !["AXStaticText", "AXHeading"].contains(s.facts.role) ? s.facts.box.map { " at \(Int($0.midX)),\(Int($0.midY))" } ?? "" : "")
         }.filter { had.insert($0).inserted } }
         let use = lines { Facts.controls.contains($0.facts.role) || $0.facts.isField }, read = lines { ["AXStaticText", "AXHeading"].contains($0.facts.role) }

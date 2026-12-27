@@ -21,11 +21,18 @@ extension Act {
 
         if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
         typedIn = node
+        if behind, !app.isFront() {
+            try goOn()
+            guard field.isWeb ? node.write(goal) : { node.focus(); return node.select(range) || old.isEmpty }() && node.insert(text) else { throw Stop(why: "\(short(name)) takes no text while \(app.name) is behind") }
+            began = true
+            guard try until(most: 2, { try self.stands(goal, in: node, facts) }) else { throw Stop(why: "\(short(name)) did not take the text while \(app.name) is behind") }
+            return
+        }
         if field.isWeb { try front() }  // a page takes no focus while its app is behind
         try ready()
         // Without the keyboard it cannot go anywhere else, and the app may stay in the background. Web pages do not notice such a change.
         if !field.isWeb {
-            try goOn()
+            try stillFree()
             if node.insert(text) {
                 began = true
                 if try until(most: 0.6, { try self.stands(goal, in: node, facts) }) { return }
@@ -34,7 +41,7 @@ extension Act {
                 try ready()
             }
         }
-        try front(); try ready()
+        try front(); try ready(); try stillFree()
         var sent = ""
         for part in Self.pieces(text) {
             try goOn()
@@ -58,10 +65,11 @@ extension Act {
             began = true
             app.type(part)
         }
+        if facts.text.isEmpty, try node.read()?.facts.text.isEmpty ?? true { said.append("What stands in this terminal cannot be read, so whether it was typed is not checked."); return }
         guard try until(most: 1.5, { try node.read()?.facts.text.contains(text) ?? false }) else { throw Stop(why: "what was typed does not stand in the terminal") }
     }
-    private func asksNothing(_ facts: Facts) throws {
-        if facts.text.isEmpty { throw Stop(why: "what stands in this terminal cannot be read, so nobody knows what a key would answer. Use a command instead") }
+    func asksNothing(_ facts: Facts) throws {
+        if facts.text.isEmpty { try onlyShell() }
         if Rules.asksInTerminal(facts.text) { throw Stop(why: "a program in this terminal asks for a permission or a password. Only the user answers that") }
     }
 
@@ -83,28 +91,27 @@ extension Act {
             .split(whereSeparator: \.isNewline).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)  // editors differ in how many breaks they show
     }
 
-    func key(_ key: Key, _ step: Job.Step) throws {
+    func fieldKey(_ key: Chord, _ step: Job.Step) throws {
         let (all, node) = try holder(step)
         guard let seen = all.flatMap(\.all).first(where: { $0.node.isSame(node) }), let tree = all.first(where: { t in t === seen || seen.ups.contains { $0 === t } }) else { throw Stop(why: "the field is gone") }
         let facts = seen.facts
         if Rules.isSecret(facts) { throw Stop(why: "no keys go to \(short(seen.line))") }
         if Rules.isTerminal(app, facts) { try asksNothing(facts) }
         if tree.asksPermission { throw Stop(why: "the window asks for a permission. Only the user answers that") }
-        if key == .enter {
-            // It presses the main button of the sheet or window too.
-            for around in seen.ups where around.up == nil || around.facts.isDialog {
-                guard let main = try around.node.defaultButton()?.read()?.facts.names, !main.isEmpty else { continue }
-                if Rules.answersPermission(main) { throw Stop(why: Self.permission) }
-                if let no = Rules.objection(Rules.judge(main, dialog: tree.all.flatMap(\.facts.names)), step.effect) { throw Stop(why: "return presses \"\(short(main[0]))\": \(no)") }
-            }
+        if Rules.isClaude(app) || Rules.isTerminal(app, facts) && (Rules.cyclesMode(facts.text) || Rules.isTerminal(app) && app.inTerminal() != nil), key.key == "tab" && key.held == [.shift] { throw Stop(why: Rules.mode) }
+        if key.presses, try hasMenu() { throw Stop(why: "a menu is open. Press what is in it by its name") }
+        let isEnter = key.key == "return"  // also with cmd or shift, since each app sends with another one
+        if !isEnter, let no = Rules.objection(key.key == "space" && key.isPlain ? .fine : key.judge(inField: true), step.effect) { throw Stop(why: "\(key.words): \(no)") }
+        if isEnter {
+            try mainButton(of: seen, tree, step)
             if Rules.isMessage(facts), !Rules.isSearch(facts), step.effect != .send { throw Stop(why: "return may send what stands in \(short(seen.line)). Say effect: send with when, if the user asked for that") }
             if !Rules.isSearch(facts), step.effect == nil { throw Stop(why: "return in \(short(seen.line)) may do something that cannot be undone. Say what it does with effect: none, send, buy or delete") }
         }
         if seen.isWeb { try front() }
         try focus(node); try front(); try focus(node)
-        try goOn()
+        try stillFree()
         guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away before the key") }
-        if key == .enter, Rules.isSearch(facts) { searched = all }
+        if isEnter, Rules.isSearch(facts), !Rules.isFind(facts) { searched = Left(all) }
         began = true
         app.key(key)
     }
@@ -122,11 +129,15 @@ extension Act {
 
     func front() throws {
         if app.isFront() { return }
+        if behind { throw Stop(why: "this only works with \(app.name) in front, and behind says that it stays where it is. Behind go press without how, menu, set, type, wait and looking") }
         app.bringToFront()
-        guard try until(most: 3, { self.app.isFront() }) else { throw Stop(why: "the app does not come to the front") }
+        if try until(most: 3, { self.app.isFront() }) { return }
+        // Some need long to start.
+        if app.isNew { app.bringToFront() }
+        guard app.isNew, try until(most: 12, { self.app.isFront() }) else { throw Stop(why: "the app does not come to the front") }
     }
     /// Somebody may open another window just then. As long as nothing is typed, the app comes to the front once more.
-    private func focus(_ node: Node) throws {
+    func focus(_ node: Node) throws {
         for again in [false, true] {
             if try hasFocus(node) { return }
             node.focus()
@@ -139,7 +150,7 @@ extension Act {
         throw Stop(why: app.isFront() ? "the field does not take the focus, so nothing was typed" : "another window came in front of the app, so nothing was typed. Do the same step again")
     }
     /// The app itself says what has the focus. A web page may name a part inside the field.
-    private func hasFocus(_ node: Node) throws -> Bool {
+    func hasFocus(_ node: Node) throws -> Bool {
         var at = try app.focused()
         for _ in 0..<4 {
             guard let now = at else { return false }

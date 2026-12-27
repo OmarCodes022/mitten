@@ -8,7 +8,8 @@ func words(_ text: String) -> [String] {
 }
 
 /// "sendButton" and "send-button" are two words.
-func hintWords(_ id: String) -> [String] { words(id.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression)) }
+/// macOS calls "bring the window to the front" ordering it, which has nothing to do with buying.
+func hintWords(_ id: String) -> [String] { words(id.replacingOccurrences(of: "[oO]rder(Front|Out|Back)", with: "show", options: .regularExpression).replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression)) }
 
 extension Array where Element == String {
     /// Where these words stand in a row.

@@ -4,18 +4,27 @@ import Foundation
 /// What needs a place on the screen: right clicks, scrolling and dragging. A place is only used after the app itself has said that the
 /// thing lies there, so that nothing hits a window that has just come in between.
 extension Act {
+    static let half = 300.0  // about half a page
     func menus() throws -> [Seen] { try app.menus().compactMap { try Seen.read($0) } }
 
     func rightPress(_ name: String, _ step: Job.Step) throws {
         let (h, tree) = try thing(name, step)
         try mayUse(h, tree)
         h.target.node.reveal()
-        try goOn()
+        try stillFree()
         began = true
         // Asked for its menu, an app often only answers once the menu is closed again.
         if h.target.node.showMenu() != .no, try until(most: 1, { !self.app.menus().isEmpty }) { return }
         try front()
-        app.rightClick(try place(of: h.target))
+        let place = try place(of: h.target)
+        app.rightClick(place)
+        try opensMenu(place)
+    }
+
+    /// A page only shows it a moment later, and the next step has to know that it is there.
+    func opensMenu(_ place: CGPoint) throws {
+        clickedAt = place
+        _ = try until(most: 0.8) { !self.app.menus().isEmpty || self.isMenu(self.app.at(CGPoint(x: place.x + 8, y: place.y + 8))) }
     }
 
     func scroll(_ way: Way, _ times: Int, _ step: Job.Step) throws {
@@ -32,7 +41,7 @@ extension Act {
         let before = places()
         for _ in 0..<times {
             try goOn()
-            app.scroll(way, middle)
+            app.scroll(way, middle, Self.half)
             mac.sleep(Self.pause)
         }
         guard try until(most: 1.5, { self.places() != before }) else { throw Stop(why: "nothing moved. It may be at the end already, or cannot be scrolled") }
@@ -46,7 +55,10 @@ extension Act {
         if let no = Rules.objection(Rules.judge(goal.target.names, hints: goal.target.facts.hints, content: Facts.content.contains(goal.target.facts.role)), step.effect) { throw Stop(why: "\"\(short(to))\": \(no)") }
         try front()
         let from = try place(of: h.target), end = try place(of: goal.target)
+        _ = try mayClick(end, goal.target, step, drops: true)
+        guard hypot(end.x - from.x, end.y - from.y) > 10 else { throw Stop(why: "both are at the same place") }
         try goOn()
+        guard app.at(from) != nil else { throw Stop(why: "another window came over it") }
         began = true
         app.drag(from, end)
     }
@@ -56,10 +68,10 @@ extension Act {
     }
     private func mayUse(_ h: Find.Hit, _ tree: Seen) throws {
         let dialog = h.target.dialog ?? (tree.facts.isDialog ? tree : nil)
-        if Rules.answersPermission(h.target.names) || dialog?.asksPermission == true { throw Stop(why: Self.permission) }
+        if Rules.answersPermission(h.target.names) || dialog?.asksPermission == true || tree.asksPermission { throw Stop(why: Self.permission) }
     }
     /// The middle of it, when it can be seen and nothing lies over it.
-    private func place(of seen: Seen) throws -> CGPoint {
+    func place(of seen: Seen) throws -> CGPoint {
         seen.node.reveal()
         var middle = CGPoint.zero
         let isThere = try until(most: 1) {
