@@ -53,7 +53,7 @@ enum Server {
         let params = ask["params"] as? [String: Any] ?? [:]
         switch method {
         case "initialize":
-            return pack(["id": id, "result": ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()], "serverInfo": ["name": "mitten", "version": "2.0"]] as [String: Any]])
+            return pack(["id": id, "result": ["protocolVersion": params["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()], "serverInfo": ["name": "mitten", "version": "2.0.1"]] as [String: Any]])
         case "ping": return pack(["id": id, "result": [String: Any]()])
         case "tools/list": return pack(["id": id, "result": ["tools": [tool]]])
         case "tools/call":
