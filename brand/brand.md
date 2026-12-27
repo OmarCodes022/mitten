@@ -77,6 +77,7 @@ Headlines are bold and set tight, never in capitals.
 
 ## Avoid
 
+- This name and these logos on a changed version of Mitten. The license is for the code, not for them.
 - A face, fingers, a glove, or a robot hand.
 - The logos, colors or shapes of Anthropic, Claude or Apple, and words like "official", "by" or "for Claude" in the name. Right: "works with Claude Code".
 - Real apps, artists or people in drawings. The invented ones are Tunes, Jotter, Ledger, Chatter, and the band Quiet Kettles.
