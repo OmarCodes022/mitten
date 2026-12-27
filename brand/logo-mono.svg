@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 78 370 370" color="#1f4f49" role="img" aria-label="Mitten: a mitten with a pointer cut out of it, in one color">
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <rect width="512" height="512" fill="#fff"/>
+    <path d="M225 163v118l28-25 19 44 20-9-19-43 38-4z" fill="#000" stroke="#000" stroke-width="12" stroke-linejoin="round" transform="rotate(-9 262 230)"/>
+    <path d="M190 365v42M225 365v42M260 365v42M295 365v42M330 365v42" stroke="#000" stroke-width="9" stroke-linecap="round"/>
+  </mask>
+  <mask id="thumb" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <rect width="512" height="512" fill="#fff"/>
+    <path d="M168 334V186a92 92 0 0 1 184 0v148z" fill="#000" stroke="#000" stroke-width="22"/>
+    <rect x="150" y="346" width="220" height="80" rx="27" fill="#000" stroke="#000" stroke-width="22"/>
+  </mask>
+  <g transform="translate(18 -4) rotate(9 256 256)" fill="currentColor">
+    <path d="M206 348L120 252" stroke="currentColor" stroke-width="82" stroke-linecap="round" mask="url(#thumb)"/>
+    <g mask="url(#cut)">
+      <path d="M168 334V186a92 92 0 0 1 184 0v148z"/>
+      <rect x="150" y="346" width="220" height="80" rx="27"/>
+    </g>
+  </g>
+</svg>

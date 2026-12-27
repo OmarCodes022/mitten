@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 78 370 370" role="img" aria-label="Mitten: a yellow mitten with a pointer cut out of it">
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+    <rect width="512" height="512" fill="#fff"/>
+    <path d="M225 163v118l28-25 19 44 20-9-19-43 38-4z" fill="#000" stroke="#000" stroke-width="12" stroke-linejoin="round" transform="rotate(-9 262 230)"/>
+  </mask>
+  <g transform="translate(18 -4) rotate(9 256 256)" mask="url(#cut)">
+    <path d="M206 348L120 252" stroke="#e09a2b" stroke-width="82" stroke-linecap="round"/>
+    <path d="M168 366V186a92 92 0 0 1 184 0v180z" fill="#f5b83d"/>
+    <rect x="150" y="346" width="220" height="80" rx="27" fill="#fff1d6"/>
+    <path d="M190 365v42M225 365v42M260 365v42M295 365v42M330 365v42" stroke="#e6cfa3" stroke-width="9" stroke-linecap="round"/>
+  </g>
+</svg>
