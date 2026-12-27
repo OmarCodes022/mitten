@@ -10,4 +10,4 @@ lipo -create build/mitten-arm64 build/mitten-x86_64 -output build/mitten
 rm build/mitten-arm64 build/mitten-x86_64
 codesign --force --sign "${MITTEN_SIGN:--}" --identifier mitten build/mitten
 rm -f build/mitten.zip
-(cd build && zip -q mitten.zip mitten && shasum -a 256 mitten.zip)
+(cd build && cp ../LICENSE . && zip -q mitten.zip mitten LICENSE && rm LICENSE && shasum -a 256 mitten.zip)
