@@ -53,7 +53,7 @@ claude mcp add --scope user mitten -- ~/.local/bin/mitten --learn "$HOME/.mitten
 Quit the client first, then:
 
 ```bash
-gh release download -R OmarCodes022/mitten -p mitten.zip --clobber && unzip -o mitten.zip && mv mitten ~/.local/bin/
+curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip && unzip -o mitten.zip mitten && mv mitten ~/.local/bin/
 ```
 
 Next: the [cookbook](cookbook.md), or [what is safe](safety.md).
