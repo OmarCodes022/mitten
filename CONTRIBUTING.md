@@ -39,6 +39,8 @@ What the model is told stands in `core/Server.swift`.
 
 In your pull request, say what you tried, how often, on which macOS, and what you did not try.
 
+What you contribute is under the [AGPL-3.0](LICENSE), like the rest.
+
 ## Reporting a mistake
 
 Say which app, what you asked, and the answer of Mitten, which begins with `STOPPED` or `NOTHING DONE`. **Read that answer before you post it:** it tells what your window showed.
