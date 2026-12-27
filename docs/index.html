@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mitten: one call, and the job in your Mac app is done</title>
+<meta name="description" content="An MCP server for the Mac with one tool. Claude, or another MCP client, uses your apps by the names of their buttons, without screenshots, a whole job in one call.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5b83d" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#173c37" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="images/logo.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="hand" viewBox="56 78 370 370">
+    <g transform="translate(18 -4) rotate(9 256 256)">
+      <path d="M206 348L120 252" stroke="#e09a2b" stroke-width="82" stroke-linecap="round"/>
+      <path d="M168 366V186a92 92 0 0 1 184 0v180z" fill="#f5b83d"/>
+      <rect x="150" y="346" width="220" height="80" rx="27" fill="#fff1d6"/>
+      <path d="M190 365v42M225 365v42M260 365v42M295 365v42M330 365v42" stroke="#e6cfa3" stroke-width="9" stroke-linecap="round"/>
+      <path d="M225 163v118l28-25 19 44 20-9-19-43 38-4z" fill="#1f4f49" stroke="#1f4f49" stroke-width="12" stroke-linejoin="round" transform="rotate(-9 262 230)"/>
+    </g>
+  </symbol>
+  <symbol id="plain" viewBox="56 78 370 370">
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M225 163v118l28-25 19 44 20-9-19-43 38-4z" fill="#000" stroke="#000" stroke-width="12" stroke-linejoin="round" transform="rotate(-9 262 230)"/>
+      <path d="M190 365v42M225 365v42M260 365v42M295 365v42M330 365v42" stroke="#000" stroke-width="9" stroke-linecap="round"/>
+    </mask>
+    <mask id="thumb" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M168 334V186a92 92 0 0 1 184 0v148z" fill="#000" stroke="#000" stroke-width="22"/>
+      <rect x="150" y="346" width="220" height="80" rx="27" fill="#000" stroke="#000" stroke-width="22"/>
+    </mask>
+    <g transform="translate(18 -4) rotate(9 256 256)" fill="currentColor">
+      <path d="M206 348L120 252" stroke="currentColor" stroke-width="82" stroke-linecap="round" mask="url(#thumb)"/>
+      <g mask="url(#cut)">
+        <path d="M168 334V186a92 92 0 0 1 184 0v148z"/>
+        <rect x="150" y="346" width="220" height="80" rx="27"/>
+      </g>
+    </g>
+  </symbol>
+  <symbol id="tile" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#1f4f49"/><use href="#hand" x="56" y="78" width="370" height="370"/></symbol>
+  <symbol id="kettle" viewBox="0 0 100 100"><rect width="100" height="100" rx="12" fill="#e8795a"/><circle cx="86" cy="24" r="3.4" fill="#fff" opacity=".6"/><circle cx="82" cy="16" r="4.4" fill="#fff" opacity=".35"/><path d="M30 44a20 17 0 0 1 40 0" fill="none" stroke="#7d3426" stroke-width="5" stroke-linecap="round"/><path d="M66 56l16-16" stroke="#fff1d6" stroke-width="9" stroke-linecap="round"/><path d="M27 78a23 32 0 0 1 46 0z" fill="#fff1d6"/><circle cx="50" cy="43" r="4" fill="#7d3426"/><rect x="24" y="74" width="52" height="7" rx="3.5" fill="#7d3426"/></symbol>
+</svg>
+
+<header id="top">
+  <nav class="wide">
+    <a class="home" href="#top"><svg aria-hidden="true"><use href="#tile"/></svg>Mitten</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/OmarCodes022/mitten">GitHub</a>
+  </nav>
+  <div class="wide hero">
+    <h1>One call, and the job in your Mac app is done.</h1>
+    <p>Mitten is an MCP server with one tool. Claude, or another MCP client, uses your apps by the names of their buttons, without screenshots.</p>
+    <div class="go"><a class="button" href="#install">Install Mitten</a><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md">See the cookbook</a></div>
+    <svg class="big" aria-hidden="true"><use href="#plain"/></svg>
+  </div>
+  <div class="wide">
+    <div class="scene play" id="scene" role="img" aria-label="You ask for some Quiet Kettles. One call goes to an app called Tunes: type the artist into Search, press return, press Shuffle. The music plays, and the answer is: Done, 3 steps.">
+      <div aria-hidden="true">
+        <div class="call">
+          <div class="call-top">act <span>one call</span></div>
+          <ol>
+            <li><i>app</i><b>"Tunes"</b></li>
+            <li class="step" style="--at:1.9s;--for:1.3s"><i>type</i><b>"Quiet Kettles"</b><i>into</i><b>"Search"</b></li>
+            <li class="step" style="--at:2.6s;--for:.6s"><i>key</i><b>return</b></li>
+            <li class="step" style="--at:4.4s;--for:1.6s"><i>press</i><b>"Shuffle"</b><i>when</i><b>"Quiet Kettles"</b></li>
+            <li class="step" style="--at:5.1s;--for:.6s"><i>done_when</i><b>"Pause"</b></li>
+          </ol>
+        </div>
+        <div class="answer">Done: 3 steps. "Pause" is there.</div>
+      </div>
+      <div class="app" aria-hidden="true">
+        <div class="bar"><i></i><i></i><i></i><span>Tunes</span></div>
+        <div class="inside">
+          <div class="search"><span>Quiet Kettles</span></div>
+          <div class="artist"><svg><use href="#kettle"/></svg><strong>Quiet Kettles</strong><div class="shuffle">Shuffle<svg><use href="#hand"/></svg></div></div>
+          <ol class="songs"><li>Slow Boil <span>3:12</span></li><li>Second Cup <span>2:47</span></li><li class="on">Kitchen Light <span>4:05</span></li></ol>
+        </div>
+        <div class="player"><span>Kitchen Light</span><b>Pause</b></div>
+      </div>
+    </div>
+    <p>Drawn, with an invented app. <button type="button" id="again" hidden>Play it again</button></p>
+  </div>
+</header>
+<div class="cuff" aria-hidden="true"></div>
+
+<main>
+  <section class="wide why">
+    <div><h2>All steps in one call</h2><p>The model does not look and think again after each click. That is where the time goes.</p></div>
+    <div><h2>Names, not pictures</h2><p>It reads a window as text, as a screen reader does, and presses “Shuffle”, not a point on a picture.</p></div>
+    <div><h2>It proves the job, or stops</h2><p>Then it says where, what is already done, and what the window shows.</p></div>
+  </section>
+
+  <section class="wide" style="padding-top:0">
+    <h2>You say it. The model writes the call.</h2>
+    <ul class="jobs">
+      <li><div><h3>“Tell Anna I’m ten minutes late.”</h3><p>It sends only when Anna’s name stands at the top of the open chat.</p></div>
+        <div><pre tabindex="0">{ "app": "Chatter", "steps": [
+  { "type": "I'm ten minutes late", "into": "Message" },
+  { "press": "Send", "when": "Anna", "effect": "send" }
+] }</pre><p class="back">With another chat open: STOPPED at step 2 of 2 (press "Send"): "Anna" is not on the screen as the title of the open chat, so it is not proven where this goes.</p></div></li>
+      <li><div><h3>“Notes on the left, the budget on the right.”</h3><p>Two apps, one call.</p></div>
+        <div><pre tabindex="0">{ "app": "Jotter", "steps": [
+  { "window": "left" },
+  { "app": "Ledger", "window": "right" }
+] }</pre></div></li>
+      <li><div><h3>“Where does it say invoice?”</h3><p>Looking changes nothing.</p></div>
+        <div><pre tabindex="0">{ "app": "Ledger", "steps": [], "find": "invoice" }</pre></div></li>
+      <li><div><h3>“Export it, and tell me when it is finished.”</h3><p>One call can wait for minutes.</p></div>
+        <div><pre tabindex="0">{ "app": "Cutter", "steps": [
+  { "menu": ["File", "Export Movie"] },
+  { "wait": "Export finished", "seconds": 540 }
+] }</pre></div></li>
+    </ul>
+  </section>
+
+  <div class="wide"><hr class="seam"></div>
+
+  <section class="wide" id="times">
+    <h2>How fast it is</h2>
+    <p class="soft">Middle times, measured on a Mac with an Apple chip in December 2026.</p>
+    <table>
+      <tr><th scope="row">See the whole screen<td>0.2 s<td>As text, with all windows
+      <tr><th scope="row">Press something by its name<td>0.02 to 0.3 s<td>20 of 20 right
+      <tr><th scope="row">Set a slider, choose from a list<td>0.4 to 1.2 s<td>20 of 20 right
+      <tr><th scope="row">“Play some Quiet Kettles”<td>8 to 13 s<td>From your words to the music, with Claude. 5 s when it is shown a way that has worked before
+    </table>
+  </section>
+
+  <section class="wide yours" style="padding-top:0">
+    <div>
+      <h2>What only you press</h2>
+      <ul>
+        <li>Windows that ask for a permission
+        <li>System settings that decide who may do what
+        <li>A terminal, while a program in it asks for a permission or a password
+        <li>Fields for passwords, cards and codes
+      </ul>
+    </div>
+    <div>
+      <h2>Good to know</h2>
+      <ul>
+        <li>What a window shows goes to your model, when it asks for it or when a job stops. Mitten itself sends nothing anywhere.
+        <li>Sending, buying and deleting need the model’s word. If you want to say yes yourself, <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#say-yes-yourself">your client can ask you</a>.
+        <li>Tested with Claude Code on macOS 27, in ten apps from Chrome to Slack.
+      </ul>
+    </div>
+  </section>
+
+  <div class="wide"><hr class="seam"></div>
+
+  <section class="wide" id="install">
+    <h2>Install</h2>
+    <p class="soft">You need a Mac with macOS 14 or newer, an MCP client like <a href="https://code.claude.com">Claude Code</a>, and GitHub’s program <code>gh</code>.</p>
+    <ol class="steps">
+      <li><h3>Get it</h3>
+        <div class="copy"><pre id="get" tabindex="0">gh release download -R OmarCodes022/mitten -p mitten.zip &amp;&amp; unzip mitten.zip &amp;&amp; mkdir -p ~/.local/bin &amp;&amp; mv mitten ~/.local/bin/</pre><button type="button" data-copy="get" aria-live="polite">Copy</button></div>
+      <li><h3>Add it to Claude Code</h3>
+        <div class="copy"><pre id="add" tabindex="0">claude mcp add --scope user mitten -- ~/.local/bin/mitten</pre><button type="button" data-copy="add" aria-live="polite">Copy</button></div>
+      <li><h3>Let it control apps</h3>
+        <p>In System Settings, Privacy &amp; Security, turn on the app that starts Mitten, like Terminal. Then quit that app and open it again.</p>
+        <p>On macOS 27.3 and newer the page is called System &amp; App Protection Override, before that Accessibility. The right counts for everything that app runs. <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#the-right-you-give">What it opens</a></p>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wide">
+    <svg aria-hidden="true"><use href="#tile"/></svg>
+    <ul>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/getting-started.md">Getting started</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md">Cookbook</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md">What is safe</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/embedding.md">In your own app</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/behavior.md">Every behavior</a>
+    </ul>
+    <small>Its sister <a href="https://omarcodes022.github.io/hey-claude/">Hey Claude</a> does all this when you just talk. Mitten is an independent project. It is not made or endorsed by Anthropic or Apple.</small>
+  </div>
+</footer>
+
+<script>
+{
+  const scene = document.getElementById('scene'), again = document.getElementById('again')
+  again.hidden = matchMedia('(prefers-reduced-motion: reduce)').matches
+  again.onclick = () => { scene.classList.remove('play'); void scene.offsetWidth; scene.classList.add('play') }
+  for (const button of document.querySelectorAll('[data-copy]')) button.onclick = async () => {
+    const code = document.getElementById(button.dataset.copy)
+    try { await navigator.clipboard.writeText(code.textContent); button.textContent = 'Copied' }
+    catch { getSelection().selectAllChildren(code); button.textContent = 'Selected' }
+    clearTimeout(button.wait); button.wait = setTimeout(() => { button.textContent = 'Copy' }, 2200)
+  }
+}
+</script>
+</body>
+</html>
