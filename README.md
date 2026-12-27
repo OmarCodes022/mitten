@@ -32,10 +32,10 @@ It is the tool with which [Hey Claude](https://github.com/OmarCodes022/hey-claud
 
 You need a Mac with macOS 14 or newer, and an MCP client like [Claude Code](https://code.claude.com).
 
-**1. Get it,** with GitHub's program `gh`:
+**1. Get it:**
 
 ```bash
-gh release download -R OmarCodes022/mitten -p mitten.zip && unzip mitten.zip && mkdir -p ~/.local/bin && mv mitten ~/.local/bin/
+curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip && unzip -o mitten.zip mitten && mkdir -p ~/.local/bin && mv mitten ~/.local/bin/
 ```
 
 **2. Add it to Claude Code:**
@@ -61,7 +61,7 @@ Then ask Claude: *"What is on my screen?"* If something does not work, [getting 
 
 **Build it.** You need Apple's command line tools (`xcode-select --install`). In the folder of the code, `./build.sh` makes `build/mitten`. In step 2, use the path of that file.
 
-**Use `gh`, not a browser.** macOS stops programs like this one when a browser has downloaded them.
+**Use the line above, not a browser.** macOS stops programs like this one when a browser has downloaded them.
 
 **Update it:** [here](docs/getting-started.md#update).
 
