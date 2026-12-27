@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="Mitten. One call, and the job in your Mac app is done.">
+  <rect width="1280" height="640" fill="#1f4f49"/>
+  <g transform="translate(46 34) scale(.42)">
+  <g transform="translate(18 -4) rotate(9 256 256)">
+    <path d="M206 348L120 252" stroke="#e09a2b" stroke-width="82" stroke-linecap="round"/>
+    <path d="M168 366V186a92 92 0 0 1 184 0v180z" fill="#f5b83d"/>
+    <rect x="150" y="346" width="220" height="80" rx="27" fill="#fff1d6"/>
+    <path d="M190 365v42M225 365v42M260 365v42M295 365v42M330 365v42" stroke="#e6cfa3" stroke-width="9" stroke-linecap="round"/>
+    <path d="M225 163v118l28-25 19 44 20-9-19-43 38-4z" fill="#1f4f49" stroke="#1f4f49" stroke-width="12" stroke-linejoin="round" transform="rotate(-9 262 230)"/>
+  </g>
+
+  </g>
+  <text x="84" y="318" font-family="Avenir Next, Avenir, sans-serif" font-size="92" font-weight="700" fill="#fff1d6" letter-spacing="-2">Mitten</text>
+  <text font-family="Avenir Next, Avenir, sans-serif" font-size="38" font-weight="600" fill="#f5b83d"><tspan x="88" y="384">One call, and the job in</tspan><tspan x="88" y="432">your Mac app is done.</tspan></text>
+  <text x="88" y="512" font-family="Avenir Next, Avenir, sans-serif" font-size="25" font-weight="500" fill="#cfe0d8">An MCP server with one tool. It presses</text>
+  <text x="88" y="546" font-family="Avenir Next, Avenir, sans-serif" font-size="25" font-weight="500" fill="#cfe0d8">buttons by their names, not on pictures.</text>
+  <rect x="700" y="132" width="496" height="390" rx="26" fill="#fffefb"/>
+  <text x="732" y="194" font-family="Menlo, monospace" font-size="28" font-weight="700" fill="#22312f">act</text>
+  <rect x="1056" y="164" width="110" height="40" rx="20" fill="#fdf1d3"/><text x="1111" y="191" text-anchor="middle" font-family="Avenir Next, Avenir, sans-serif" font-size="20" font-weight="600" fill="#7a5a12">one call</text>
+  <path d="M700 226h496" stroke="#e4e2da" stroke-width="2"/>
+  <text x="776" y="268" font-family="Menlo, monospace" font-size="20" fill="#56645f">app</text><text x="920" y="268" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">&quot;Tunes&quot;</text><circle cx="744" cy="307" r="12" fill="#2f8f6b"/><path d="M738.500 307.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/><text x="776" y="314" font-family="Menlo, monospace" font-size="20" fill="#56645f">type</text><text x="920" y="314" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">&quot;Quiet Kettles&quot;</text><text x="776" y="348" font-family="Menlo, monospace" font-size="20" fill="#56645f">into</text><text x="920" y="348" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">&quot;Search&quot;</text><circle cx="744" cy="387" r="12" fill="#2f8f6b"/><path d="M738.500 387.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/><text x="776" y="394" font-family="Menlo, monospace" font-size="20" fill="#56645f">key</text><text x="920" y="394" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">return</text><circle cx="744" cy="433" r="12" fill="#2f8f6b"/><path d="M738.500 433.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/><text x="776" y="440" font-family="Menlo, monospace" font-size="20" fill="#56645f">press</text><text x="920" y="440" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">&quot;Shuffle&quot;</text><circle cx="744" cy="479" r="12" fill="#2f8f6b"/><path d="M738.500 479.5l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/><text x="776" y="486" font-family="Menlo, monospace" font-size="20" fill="#56645f">done_when</text><text x="920" y="486" font-family="Menlo, monospace" font-size="20" font-weight="700" fill="#22312f">&quot;Pause&quot;</text>
+</svg>
