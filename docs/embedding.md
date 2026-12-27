@@ -49,6 +49,7 @@ With `--pictures`, a look at a game also has an image, as JPEG. These texts are 
 
 ## Good to know
 
+- **The license.** Mitten is under the [AGPL-3.0](../LICENSE). If you ship it with your app, its license and its code have to come along. If you need other terms, open an issue.
 - **Let the model write the calls.** The description of `act` is its manual. Pass it on as it is, because each hint in it is there for a reason.
 - **Ask for one call.** In your own instructions, say that the whole job goes into one call with `done_when`. That is what makes it fast.
 - **Give it time.** A job may take up to 10 minutes, when it waits for something. Your client should not give up earlier, and should be able to cancel.

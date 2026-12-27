@@ -155,4 +155,10 @@ If you want to say yes yourself, [your client can ask you](docs/safety.md#say-ye
 | [Every behavior](docs/behavior.md) | The exact reference: what it waits for, does and refuses |
 | [Working on it](CONTRIBUTING.md) | The code, the tests, and the rules |
 
+## License
+
+Copyright (C) 2026 OmarCodes022. Mitten is free software under the [AGPL-3.0](LICENSE): use it, read it, change it and pass it on. If you pass on a changed version, or offer it over a network, its code has to be open under the same license.
+
+The name Mitten and its logos are not part of that. A changed version needs a name and a logo of its own.
+
 <sub>Mitten is an independent project. It is not made or endorsed by Anthropic or Apple.</sub>
