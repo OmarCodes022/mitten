@@ -50,12 +50,12 @@
   <nav class="wide">
     <a class="home" href="#top"><svg aria-hidden="true"><use href="#tile"/></svg>Mitten</a>
     <a href="#install">Install</a>
-    <a href="https://github.com/OmarCodes022/mitten">GitHub</a>
+    <a href="https://github.com/OmarCodes022/mitten" data-count="github-top">GitHub</a>
   </nav>
   <div class="wide hero">
     <h1>One call, and the job in your Mac app is done.</h1>
     <p>Mitten is an MCP server with one tool. Claude, or another MCP client, uses your apps by the names of their buttons, without screenshots.</p>
-    <div class="go"><a class="button" href="#install">Install Mitten</a><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md">See the cookbook</a></div>
+    <div class="go"><a class="button" href="#install">Install Mitten</a><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md" data-count="github-cookbook-top">See the cookbook</a></div>
     <svg class="big" aria-hidden="true"><use href="#plain"/></svg>
   </div>
   <div class="wide">
@@ -65,7 +65,7 @@
       <img src="images/mitten.webp" width="1200" height="675" fetchpriority="high" alt="The film. A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
     </picture>
     <video src="ad.mp4" preload="none" playsinline aria-label="The film with sound"></video>
-    <button type="button" id="watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
+    <button type="button" id="watch" data-count="film-watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
     <button type="button" id="close" aria-label="Close the film"><svg aria-hidden="true"><use href="#cross"/></svg></button>
     </div>
     <p class="drawn">Drawn, with invented apps.</p>
@@ -143,9 +143,9 @@
     <p class="soft">You need a Mac with macOS 14 or newer, and an MCP client like <a href="https://code.claude.com">Claude Code</a>.</p>
     <ol class="steps">
       <li><h3>Get it</h3>
-        <div class="copy"><pre id="get" tabindex="0">curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip &amp;&amp; unzip -o mitten.zip mitten &amp;&amp; mkdir -p ~/.local/bin &amp;&amp; mv mitten ~/.local/bin/</pre><button type="button" data-copy="get" aria-live="polite">Copy</button></div>
+        <div class="copy"><pre id="get" tabindex="0">curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip &amp;&amp; unzip -o mitten.zip mitten &amp;&amp; mkdir -p ~/.local/bin &amp;&amp; mv mitten ~/.local/bin/</pre><button type="button" data-copy="get" data-count="copy-get" aria-live="polite">Copy</button></div>
       <li><h3>Add it to Claude Code</h3>
-        <div class="copy"><pre id="add" tabindex="0">claude mcp add --scope user mitten -- ~/.local/bin/mitten</pre><button type="button" data-copy="add" aria-live="polite">Copy</button></div>
+        <div class="copy"><pre id="add" tabindex="0">claude mcp add --scope user mitten -- ~/.local/bin/mitten</pre><button type="button" data-copy="add" data-count="copy-add" aria-live="polite">Copy</button></div>
       <li><h3>Let it control apps</h3>
         <p>In System Settings, Privacy &amp; Security, turn on the app that starts Mitten, like Terminal. Then quit that app and open it again.</p>
         <p>On macOS 27.3 and newer the page is called System &amp; App Protection Override, before that Accessibility. The right counts for everything that app runs. <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#the-right-you-give">What it opens</a></p>
@@ -157,13 +157,13 @@
   <div class="wide">
     <svg aria-hidden="true"><use href="#tile"/></svg>
     <ul>
-      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/getting-started.md">Getting started</a>
-      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md">Cookbook</a>
-      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md">What is safe</a>
-      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/embedding.md">In your own app</a>
-      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/behavior.md">Every behavior</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/getting-started.md" data-count="github-getting-started">Getting started</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/cookbook.md" data-count="github-cookbook-footer">Cookbook</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md" data-count="github-safety">What is safe</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/embedding.md" data-count="github-embedding">In your own app</a>
+      <li><a href="https://github.com/OmarCodes022/mitten/blob/main/docs/behavior.md" data-count="github-behavior">Every behavior</a>
     </ul>
-    <small>Its sister <a href="https://omarcodes022.github.io/hey-claude/">Hey Claude</a> does all this when you just talk. <a href="https://github.com/OmarCodes022/mitten/blob/main/LICENSE">Open source, AGPL-3.0</a>. Mitten is an independent project. It is not made or endorsed by Anthropic or Apple.</small>
+    <small>Its sister <a href="https://omarcodes022.github.io/hey-claude/?ref=mitten" data-count="hey-claude">Hey Claude</a> does all this when you just talk. <a href="https://github.com/OmarCodes022/mitten/blob/main/LICENSE">Open source, AGPL-3.0</a>. Mitten is an independent project. It is not made or endorsed by Anthropic or Apple. This website counts visits and clicks, without cookies. Mitten sends nothing.</small>
   </div>
 </footer>
 
@@ -194,6 +194,30 @@
   video.onended = () => end('Watch again')
   document.getElementById('close').onclick = () => end('Watch with sound')
   addEventListener('keydown', event => { if (event.key === 'Escape' && !document.fullscreenElement) end('Watch with sound') })
+}
+</script>
+<script>
+// Counts visits and a few clicks with GoatCounter, without cookies. Without a code, nothing loads and nothing is sent.
+{
+  const GOATCOUNTER_CODE = 'omarcodes'
+  if (GOATCOUNTER_CODE) {
+    const script = document.createElement('script')
+    const ready = new Promise(resolve => { script.onload = resolve })
+    const referrer = new URLSearchParams(location.search).get('ref') || undefined // the post that brought them, like ?ref=linkedin
+    const count = name => ready.then(() => goatcounter.count({ path: 'mitten ' + name, title: name, referrer, event: true })).catch(() => {})
+
+    const pressed = event => { const it = event.target.closest('[data-count]'); if (it && event.button !== 2) count(it.dataset.count) }
+    addEventListener('click', pressed)
+    addEventListener('auxclick', pressed) // a link opened in a new tab with the middle button
+    document.querySelector('#film video').addEventListener('ended', () => count('film-end'))
+
+    script.dataset.goatcounter = `https://${GOATCOUNTER_CODE}.goatcounter.com/count`
+    script.async = true
+    script.crossOrigin = 'anonymous'
+    script.integrity = 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ' // this exact version, or nothing
+    script.src = 'https://gc.zgo.at/count.v5.js'
+    document.head.append(script)
+  }
 }
 </script>
 </body>
