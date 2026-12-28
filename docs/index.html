@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f5b83d" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#173c37" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="images/logo.svg">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="site.css?v=2">
 </head>
 <body>
 
@@ -41,6 +41,8 @@
       </g>
     </g>
   </symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M8 5.6v12.8c0 1 1.1 1.6 2 1.1l10-6.4c.8-.5.8-1.7 0-2.2L10 4.5c-.9-.5-2 .1-2 1.1Z" fill="currentColor"/></symbol>
+  <symbol id="cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="tile" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="#1f4f49"/><use href="#hand" x="56" y="78" width="370" height="370"/></symbol>
 </svg>
 
@@ -57,10 +59,15 @@
     <svg class="big" aria-hidden="true"><use href="#plain"/></svg>
   </div>
   <div class="wide">
+    <div class="film" id="film">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="images/mitten-still.png">
-      <img class="film" src="images/mitten.webp" width="1200" height="675" fetchpriority="high" alt="The film. A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
+      <img src="images/mitten.webp" width="1200" height="675" fetchpriority="high" alt="The film. A yellow mitten starts some music, puts two windows side by side, finds an invoice in a full page, and stops before a message goes to the wrong chat.">
     </picture>
+    <video src="ad.mp4" preload="none" playsinline aria-label="The film with sound"></video>
+    <button type="button" id="watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Watch with sound</span></button>
+    <button type="button" id="close" aria-label="Close the film"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+    </div>
     <p class="drawn">Drawn, with invented apps.</p>
   </div>
 </header>
@@ -168,6 +175,25 @@
     catch { getSelection().selectAllChildren(code); button.textContent = 'Selected' }
     clearTimeout(button.wait); button.wait = setTimeout(() => { button.textContent = 'Copy' }, 2200)
   }
+
+  // The film with sound plays in the place of the silent one: the page goes dark around it, and comes back at the end.
+  const film = document.getElementById('film'), video = film.querySelector('video'), watch = document.getElementById('watch'), page = document.documentElement
+  const end = (word) => {
+    if (!page.classList.contains('watching')) return
+    page.classList.remove('watching'); video.pause(); video.controls = false
+    watch.querySelector('span').textContent = word
+    if (document.fullscreenElement) document.exitFullscreen()
+    watch.focus({ preventScroll: true })
+  }
+  watch.onclick = async () => {
+    page.classList.add('watching')
+    film.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    video.currentTime = 0
+    try { await video.play(); video.controls = true } catch { end('Watch with sound') }
+  }
+  video.onended = () => end('Watch again')
+  document.getElementById('close').onclick = () => end('Watch with sound')
+  addEventListener('keydown', event => { if (event.key === 'Escape' && !document.fullscreenElement) end('Watch with sound') })
 }
 </script>
 </body>
