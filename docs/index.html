@@ -196,5 +196,29 @@
   addEventListener('keydown', event => { if (event.key === 'Escape' && !document.fullscreenElement) end('Watch with sound') })
 }
 </script>
+<script>
+// Counts visits and a few clicks with GoatCounter, without cookies. Without a code, nothing loads and nothing is sent.
+{
+  const GOATCOUNTER_CODE = 'omarcodes'
+  if (GOATCOUNTER_CODE) {
+    const script = document.createElement('script')
+    const ready = new Promise(resolve => { script.onload = resolve })
+    const referrer = new URLSearchParams(location.search).get('ref') || undefined // the post that brought them, like ?ref=linkedin
+    const count = name => ready.then(() => goatcounter.count({ path: 'mitten ' + name, title: name, referrer, event: true })).catch(() => {})
+
+    const pressed = event => { const it = event.target.closest('[data-count]'); if (it && event.button !== 2) count(it.dataset.count) }
+    addEventListener('click', pressed)
+    addEventListener('auxclick', pressed) // a link opened in a new tab with the middle button
+    document.querySelector('#film video').addEventListener('ended', () => count('film-end'))
+
+    script.dataset.goatcounter = `https://${GOATCOUNTER_CODE}.goatcounter.com/count`
+    script.async = true
+    script.crossOrigin = 'anonymous'
+    script.integrity = 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ' // this exact version, or nothing
+    script.src = 'https://gc.zgo.at/count.v5.js'
+    document.head.append(script)
+  }
+}
+</script>
 </body>
 </html>
