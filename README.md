@@ -81,7 +81,7 @@ Then ask Claude: *"What is on my screen?"* If something does not work, [getting 
 | **Read** whole texts, tables and long lists | "Where does it say invoice?" |
 | **Wait** for what takes long | "Export it, and tell me when it is finished" |
 
-It also arranges windows, drags, opens the icons of the menu bar, puts files into fields, and lets you fill in a password with your finger.
+It also arranges windows, drags, also from one app into another, opens the icons of the menu bar, puts files into fields, and lets you fill in a password with your finger.
 The [cookbook](docs/cookbook.md) has calls for all of it.
 
 One call looks like this:
