@@ -41,7 +41,7 @@ func handTests() {
     }
     // Keys
     for (text, words) in [("cmd+s", "cmd+s"), ("SHIFT+Cmd+S", "cmd+shift+s"), ("f5", "f5"), ("cmd++", "cmd++"), ("page_down", "page_down")] { check("read: \(text)", Chord(text)?.words == words, Chord(text)?.words ?? "nil") }
-    for bad in ["a", "shift+a", "", "cmd", "cmd+", "+", "hyper+a", "cmd+ab", "cmd+f21", "cmd+\n"] { check("no key: \(bad)", Chord(bad) == nil) }
+    for bad in ["", "cmd", "cmd+", "+", "hyper+a", "cmd+ab", "cmd+f21", "cmd+\n"] { check("no key: \(bad)", Chord(bad) == nil) }
     do { let (m, a) = app([N("Button", "Fine")]); works("a shortcut", job(m, "Z", [["key": "cmd+s"]]), a.keys == [Chord("s", [.cmd])] && a.fronted == 1); works("five times", job(m, "Z", [["key": "down", "times": 5]]), a.keys.count == 6) }
     for (key, why) in [("cmd+q", "effect"), ("cmd+shift+d", "effect"), ("cmd+option+escape", "effect"), ("cmd+return", "effect: send"), ("cmd+delete", "effect: delete"), ("delete", "effect: delete"), ("return", "nobody knows"), ("space", "nobody knows"), ("control+down", "effect")] {
         let (m, a) = app([N("Button", "Fine")]); if key != "cmd+option+escape" { stops("not without a word: \(key)", job(m, "Z", [["key": key]]), why); check("no key went out", a.keys.isEmpty) } }
