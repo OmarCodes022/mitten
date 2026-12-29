@@ -267,7 +267,9 @@ final class Act {
     }
 
     private func menu(_ path: [String], _ step: Job.Step) throws {
-        guard let bar = try app.menuBar() else { throw Stop(why: "the app has no menu bar") }
+        var found = try app.menuBar()
+        if found == nil, app.isNew { _ = try until(most: 10) { found = try self.app.menuBar(); return found != nil } }  // it has just started
+        guard let bar = found else { throw Stop(why: "the app has no menu bar") }
         // An editor may have a terminal in it, and its menu can answer there.
         if try trees().contains(where: { $0.all.contains { $0.facts.isField && Rules.isTerminal(app, $0.facts) && Rules.asksInTerminal($0.facts.text) } }) { throw Stop(why: Self.asked) }
         if Rules.pastes(path) { try mayPaste(step) }
