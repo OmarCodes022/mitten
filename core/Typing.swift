@@ -46,19 +46,19 @@ extension Act {
             }
         }
         try front(); try ready(); try stillFree()
-        guard isDraft, replaces, !old.isEmpty else { return try send(text, after: start, to: node, facts, isDraft) }
+        guard isDraft, replaces, !old.isEmpty else { return try send(text, after: start, to: node, facts, isDraft, hint: isDraft && field.mayBeHint) }
         let last = draft(node) ?? old, beside = tree.all.filter { $0.facts.isField && !Rules.isSecret($0.facts) && !$0.node.isSame(node) }.prefix(40).map(\.node)
-        try clear(node, last, beside)
+        try clear(node, last, beside, hint: field.mayBeHint)
         do { try send(text, after: "", to: node, facts, true) } catch let stop as Stop {
-            let (isBack, note) = bringBack(last, to: node, over: text, beside)
+            let (isBack, note) = bringBack(last, to: node, over: text, beside, stays: field.mayBeHint)
             if isBack { began = false; throw Stop(why: stop.why + ". So the old text is back" + note) }
             throw gone(stop.why + note + ". The old text is NOT in the field any more", last)
         }
     }
 
-    /// In pieces, each of them seen in the field before the next one.
-    private func send(_ text: String, after start: String, to node: Node, _ facts: Facts, _ isDraft: Bool) throws {
-        var sent = ""
+    /// In pieces, each of them seen in the field before the next one. hint: what stood there may go away by itself with the first one.
+    private func send(_ text: String, after old: String, to node: Node, _ facts: Facts, _ isDraft: Bool, hint: Bool = false) throws {
+        var sent = "", start = old
         parts = 0
         for part in Self.pieces(text) {
             try goOn()
@@ -71,18 +71,26 @@ extension Act {
                 if was != nil { _ = try until(most: 0.4) { shown().map { $0 != was } ?? false } }  // the next letters must not come before the break
             } else { app.type(part) }
             sent += part; parts += 1
-            guard try until(most: 3, { try self.stands(start + sent, in: node, facts, draft: isDraft ? [start + sent, start + "\n" + sent] : []) }) else { throw Stop(why: "what was typed does not stand in the field") }
+            guard try until(most: 3, {
+                if try self.stands(start + sent, in: node, facts, draft: isDraft ? [start + sent, start + "\n" + sent] : []) { return true }
+                guard hint, self.parts == 1, try self.stands(sent, in: node, facts, draft: [sent]) else { return false }
+                start = ""
+                if !old.isEmpty { self.said.append("What stood there went away with the first letters, as a hint does. If it was a text, it is gone. It said: \"\(short(old, 200))\".") }
+                return true
+            }) else { throw Stop(why: "what was typed does not stand in the field") }
         }
     }
 
     /// Some editors take only one letter over a selection, and some parts of a draft do not go at all. So the old text goes first, and comes
     /// back when not all of it went. The sign of a list may stay.
-    private func clear(_ node: Node, _ old: String, _ beside: [Node]) throws {
+    private func clear(_ node: Node, _ old: String, _ beside: [Node], hint: Bool) throws {
         if old.utf16.count > Self.tellable { throw Stop(why: "the old text is longer than \(Self.tellable) letters, so it could not be told if something came in between. Nothing was changed. Say over: add, or the user replaces it by hand") }
         guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away, so nothing was typed") }
         (began, parts) = (true, 0)
         app.key(Chord("delete"))
-        _ = soon(3) { self.draft(node).map { $0 != old } ?? false }
+        _ = soon(hint ? 0.6 : 3) { self.draft(node).map { $0 != old } ?? false }
+        // A hint goes with the first letters, but not when it is selected. If it was a text after all, they do not stand there alone, and are taken back.
+        if hint, draft(node) == old { _ = soon(0.6) { node.mark(end: true) ?? true }; return }
         if soon(1, { self.draft(node).map(Self.isEmpty) ?? false }) { return }
         // Without a change there is nothing to take back, and cmd+z would take something else.
         if draft(node) == old { throw gone("the old text does not go away, so nothing was typed. The page may only need longer, and then it is gone later", old) }
@@ -91,8 +99,8 @@ extension Act {
         throw Stop(why: "a part of the old text cannot be taken out, so it all stands there as before")
     }
     /// With cmd+z, one time for each of our own changes. When something else comes than what was there in between, that was one too many.
-    /// The note says what somebody else had written there and is gone with it.
-    private func bringBack(_ old: String, to node: Node, over text: String, _ beside: [Node]) -> (isBack: Bool, note: String) {
+    /// The note says what somebody else had written there and is gone with it. stays: the old text may never have gone, and ours stands behind it.
+    private func bringBack(_ old: String, to node: Node, over text: String, _ beside: [Node], stays: Bool = false) -> (isBack: Bool, note: String) {
         let new = Self.plain(text), first = Self.pieces(text).map(Self.flat).first { !$0.isEmpty }, left = draft(node)
         var isTaken = false  // one of our own changes, at least
         func isHere() -> Bool { app.isFront() && (try? hasFocus(node)) == true }
@@ -111,7 +119,7 @@ extension Act {
         }
         func others() -> [String?] { beside.map { (try? $0.read())??.facts.value } }
         // The user, or the page, has written behind all that was sent. That stays.
-        let sent = Self.flat(Self.plain(Self.pieces(text).prefix(parts).joined())), isForeign = !text.isEmpty && left.map { !isOurs($0) && !isBack($0) } ?? false
+        let sent = Self.flat(Self.plain(Self.pieces(text).prefix(parts).joined())), isForeign = !text.isEmpty && left.map { !isOurs($0) && !isBack($0) && !(stays && $0.filter { !$0.isWhitespace } == Self.plain(old + sent).filter { !$0.isWhitespace }) } ?? false
         // Whoever opened another app types there now, so this one is not pulled to the front. It may come back by itself.
         if !(isForeign && Self.flat(Self.plain(left!)).contains(sent)), isHere() || soon(10, isHere) && draft(node) == left {
             for _ in 0...parts + 2 {  // some editors make more steps of it
