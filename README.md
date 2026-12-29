@@ -23,7 +23,7 @@ An MCP server with one tool. Claude, or another MCP client, uses your apps<br>by
 
 - **All steps in one call.** The model does not have to look and think again after each click. That is where the time goes.
 - **Names, not pictures.** It reads your windows as text, as a screen reader does, and presses "Shuffle", not a point on a picture.
-- **It proves the job, or it stops.** Then it says where, what is already done, and what the window shows.
+- **It checks each step, and stops when in doubt.** Then it says where, what is already done, and what the window shows.
 - **You allow it once,** in macOS, and not for each app.
 
 It is the tool with which [Hey Claude](https://github.com/OmarCodes022/hey-claude), a hands-free voice assistant for the Mac, uses your apps.
