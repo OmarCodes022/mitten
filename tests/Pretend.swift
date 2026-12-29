@@ -106,7 +106,8 @@ final class FakeNode: Node {
     func extras() -> [String] { offers }
     func perform(_ x: String) -> Bool { done.append(x); return true }
     func focus() { if takesFocus { app?.focus = self } }
-    func select(_ r: NSRange) -> Bool { if takesSelect { range = r }; return takesSelect }
+    var onSelect: (() -> Bool)?  // whether it says already that it is selected
+    func select(_ r: NSRange) -> Bool { if takesSelect { range = r }; return takesSelect && onSelect?() ?? true }
     func insert(_ text: String) -> Bool { if takesInsert { put(text) }; return takesInsert }
     var takesWrite = true, count: Int?
     func letters() -> Int { count ?? facts.text.count }
