@@ -20,7 +20,7 @@ extension Act {
         }
 
         if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
-        typedIn = node
+        (typedIn, typedOn) = (node, Left([tree], memory.pressed.map { $0.app == app.id ? $0.page : [] } ?? []))  // a press on the field may have hidden the page already
         if behind, !app.isFront() {
             try goOn()
             guard field.isWeb ? node.write(goal) : { node.focus(); return node.select(range) || old.isEmpty }() && node.insert(text) else { throw Stop(why: "\(short(name)) takes no text while \(app.name) is behind") }
@@ -28,7 +28,7 @@ extension Act {
             guard try until(most: 2, { try self.stands(goal, in: node, facts) }) else { throw Stop(why: "\(short(name)) did not take the text while \(app.name) is behind") }
             return
         }
-        if field.isWeb { try front() }  // a page takes no focus while its app is behind
+        if field.isWeb { memory.pages.insert(app.id); try front() }  // a page takes no focus while its app is behind
         try ready()
         // Without the keyboard it cannot go anywhere else, and the app may stay in the background. Web pages do not notice such a change.
         if !field.isWeb {
@@ -81,7 +81,9 @@ extension Act {
 
     /// Search fields complete by themselves, so there it is enough how it begins.
     private func stands(_ goal: String, in node: Node, _ before: Facts) throws -> Bool {
-        guard let now = try node.read()?.facts, now.value != nil else { return false }
+        let now: Facts?
+        do { now = try node.read()?.facts } catch let stop as Stop where stop.why == Stop.busy { return false }  // a page that builds its suggestions. It is looked at again
+        guard let now, now.value != nil else { return false }
         let a = Self.plain(now.text), b = Self.plain(goal)
         return a == b || (Rules.isSearch(before) && a.hasPrefix(b))
     }
@@ -92,8 +94,10 @@ extension Act {
     }
 
     func fieldKey(_ key: Chord, _ step: Job.Step) throws {
-        let (all, node) = try holder(step)
-        guard let seen = all.flatMap(\.all).first(where: { $0.node.isSame(node) }), let tree = all.first(where: { t in t === seen || seen.ups.contains { $0 === t } }) else { throw Stop(why: "the field is gone") }
+        var (all, node) = try holder(step), found: Seen?
+        // While a page builds its suggestions, it may leave out the field, or all of itself, for a moment.
+        _ = try until { found = all.flatMap(\.all).first { $0.node.isSame(node) }; if found == nil { (all, node) = try holder(step) }; return found != nil }
+        guard let seen = found, let tree = all.first(where: { t in t === seen || seen.ups.contains { $0 === t } }) else { throw Stop(why: "the field is gone") }
         let facts = seen.facts
         if Rules.isSecret(facts) { throw Stop(why: "no keys go to \(short(seen.line))") }
         if Rules.isTerminal(app, facts) { try asksNothing(facts) }
@@ -111,7 +115,7 @@ extension Act {
         try focus(node); try front(); try focus(node)
         try stillFree()
         guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away before the key") }
-        if isEnter, Rules.isSearch(facts), !Rules.isFind(facts) { searched = Left(all) }
+        if isEnter, Rules.isSearch(facts), !Rules.isFind(facts), !Left.isOpen(facts.text, all, since: typedOn.address) { searched = Left(all, typedOn.trees) }
         began = true
         app.key(key)
     }
@@ -121,7 +125,8 @@ extension Act {
             guard let typedIn else { throw Stop(why: "a key needs in: the name of the field, or a type step before it") }
             return (all, typedIn)
         }
-        for tree in all { if let h = try Find.field(name, in: tree, inside: nil) { return (all, h.target.node) } }
+        let fit = fit(name)
+        for tree in all { if let h = try fit != nil ? numbered(fit!, name, tree) : Find.field(name, in: tree, inside: nil), h.target.facts.isField { return (all, h.target.node) } }
         throw Stop(why: "a field \"\(short(name))\" is not there")
     }
 
@@ -131,7 +136,7 @@ extension Act {
         if app.isFront() { return }
         if behind { throw Stop(why: "this only works with \(app.name) in front, and behind says that it stays where it is. Behind go press without how, menu, set, type, wait and looking") }
         app.bringToFront()
-        if try until(most: 3, { self.app.isFront() }) { return }
+        if try until(most: 6, { self.app.isFront() }) { return }  // some answer nothing for 2 to 5 s while they come. A stop costs more
         // Some need long to start.
         if app.isNew { app.bringToFront() }
         guard app.isNew, try until(most: 12, { self.app.isFront() }) else { throw Stop(why: "the app does not come to the front") }
