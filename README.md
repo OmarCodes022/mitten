@@ -44,7 +44,7 @@ You need a Mac with macOS 14 or newer, and an MCP client like [Claude Code](http
 **1. Get it:**
 
 ```bash
-curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip && unzip -o mitten.zip mitten && mkdir -p ~/.local/bin && mv mitten ~/.local/bin/
+curl -fsSLO https://github.com/OmarCodes022/mitten/releases/latest/download/mitten.zip && unzip -o mitten.zip mitten && mkdir -p ~/.local/bin && mv mitten ~/.local/bin/ && rm mitten.zip
 ```
 
 **2. Add it to Claude Code:**
@@ -58,12 +58,12 @@ Turn that app on in System Settings, then quit it and open it again:
 
 | Your macOS | Where |
 |---|---|
-| 27.3 and newer | Privacy & Security > **System & App Protection Override** |
+| 27.3 and newer | Privacy & Security > **System & App Protection Override**. When macOS asks, choose "Bypass System Protections" |
 | older | Privacy & Security > **Accessibility** (early versions of 27 may call it Device Control and Data Access) |
 
 The right counts for everything that app runs, not only for Mitten. [What it opens](docs/safety.md#the-right-you-give)
 
-Then ask Claude: *"What is on my screen?"* If something does not work, [getting started](docs/getting-started.md) helps.
+Then start a new session and ask Claude: *"What is on my screen?"* If something does not work, [getting started](docs/getting-started.md) helps.
 
 <details>
 <summary>Build it yourself, update it, or take it away</summary>
