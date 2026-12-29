@@ -13,11 +13,14 @@ extension Act {
         let replaces = over == .replace || (over == nil && Rules.isSearch(facts))
         if !old.isEmpty, over == nil, !replaces { throw Stop(why: "there is text in it already. Say over: replace or add") }
         let start = replaces ? "" : old, goal = start + text
-        let node = field.node, range = replaces ? NSRange(location: 0, length: old.utf16.count) : NSRange(location: old.utf16.count, length: 0)
+        let node = field.node, isDraft = field.isWeb && facts.role == "AXTextArea"
+        // Letters that nobody sees count too, and some editors keep one in each empty paragraph. Empty lines at the end do not.
+        let raw = (facts.value ?? old).utf16, count = isDraft ? raw.count - raw.reversed().prefix { $0 == 10 }.count : old.utf16.count
+        let range = NSRange(location: replaces ? 0 : count, length: replaces ? count : 0)
         func ready() throws {
             try focus(node)
             // Chrome does what is asked, and says so a moment later.
-            if !old.isEmpty, try !until(most: 0.6, { node.select(range) }) { throw Stop(why: "the text that is in it could not be selected") }
+            if !old.isEmpty, try !until(most: 0.6, { (isDraft ? node.mark(end: !replaces) : nil) ?? node.select(range) }) { throw Stop(why: "the text that is in it could not be selected" + (isDraft && count >= 10_000 ? ". It is very long, so the user changes it by hand" : "")) }
         }
 
         if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
@@ -43,15 +46,101 @@ extension Act {
             }
         }
         try front(); try ready(); try stillFree()
+        guard isDraft, replaces, !old.isEmpty else { return try send(text, after: start, to: node, facts, isDraft) }
+        let last = draft(node) ?? old, beside = tree.all.filter { $0.facts.isField && !Rules.isSecret($0.facts) && !$0.node.isSame(node) }.prefix(40).map(\.node)
+        try clear(node, last, beside)
+        do { try send(text, after: "", to: node, facts, true) } catch let stop as Stop {
+            let (isBack, note) = bringBack(last, to: node, over: text, beside)
+            if isBack { began = false; throw Stop(why: stop.why + ". So the old text is back" + note) }
+            throw gone(stop.why + note + ". The old text is NOT in the field any more", last)
+        }
+    }
+
+    /// In pieces, each of them seen in the field before the next one.
+    private func send(_ text: String, after start: String, to node: Node, _ facts: Facts, _ isDraft: Bool) throws {
         var sent = ""
+        parts = 0
         for part in Self.pieces(text) {
             try goOn()
             guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away while typing. Typed so far: \(sent.count) letters") }
             began = true
-            if part == "\n" { app.softReturn() } else { app.type(part) }
-            sent += part
-            guard try until(most: 3, { try self.stands(start + sent, in: node, facts) }) else { throw Stop(why: "what was typed does not stand in the field") }
+            if part == "\n" {
+                func shown() -> String? { isDraft ? (try? node.read())??.facts.value : nil }
+                let was = shown()
+                app.softReturn()
+                if was != nil { _ = try until(most: 0.4) { shown().map { $0 != was } ?? false } }  // the next letters must not come before the break
+            } else { app.type(part) }
+            sent += part; parts += 1
+            guard try until(most: 3, { try self.stands(start + sent, in: node, facts, draft: isDraft ? [start + sent, start + "\n" + sent] : []) }) else { throw Stop(why: "what was typed does not stand in the field") }
         }
+    }
+
+    /// Some editors take only one letter over a selection, and some parts of a draft do not go at all. So the old text goes first, and comes
+    /// back when not all of it went. The sign of a list may stay.
+    private func clear(_ node: Node, _ old: String, _ beside: [Node]) throws {
+        if old.utf16.count > Self.tellable { throw Stop(why: "the old text is longer than \(Self.tellable) letters, so it could not be told if something came in between. Nothing was changed. Say over: add, or the user replaces it by hand") }
+        guard app.isFront(), try hasFocus(node) else { throw Stop(why: "the focus went away, so nothing was typed") }
+        (began, parts) = (true, 0)
+        app.key(Chord("delete"))
+        _ = soon(3) { self.draft(node).map { $0 != old } ?? false }
+        if soon(1, { self.draft(node).map(Self.isEmpty) ?? false }) { return }
+        // Without a change there is nothing to take back, and cmd+z would take something else.
+        if draft(node) == old { throw gone("the old text does not go away, so nothing was typed. The page may only need longer, and then it is gone later", old) }
+        guard bringBack(old, to: node, over: "", beside).isBack else { throw gone("only a part of the old text went away, and it does not come back. It is NOT whole in the field any more", old) }
+        began = false
+        throw Stop(why: "a part of the old text cannot be taken out, so it all stands there as before")
+    }
+    /// With cmd+z, one time for each of our own changes. When something else comes than what was there in between, that was one too many.
+    /// The note says what somebody else had written there and is gone with it.
+    private func bringBack(_ old: String, to node: Node, over text: String, _ beside: [Node]) -> (isBack: Bool, note: String) {
+        let new = Self.plain(text), first = Self.pieces(text).map(Self.flat).first { !$0.isEmpty }, left = draft(node)
+        var isTaken = false  // one of our own changes, at least
+        func isHere() -> Bool { app.isFront() && (try? hasFocus(node)) == true }
+        func isOurs(_ now: String) -> Bool {
+            let now = Self.withoutSign(Self.plain(now)), letters = now.filter { !$0.isWhitespace }
+            return new.hasPrefix(now) || Self.runsLeft(now) && new.filter { !$0.isWhitespace }.prefix(letters.count).sorted() == letters.sorted()
+        }
+        /// An editor may have made something else of a letter, like a smile, so what it was on the way counts too.
+        func isStep(_ now: String) -> Bool { isOurs(now) || Self.flat(left ?? "").hasPrefix(Self.flat(now)) }
+        // The page may have added something of its own meanwhile. But the new text may have the old one in it.
+        func isBack(_ now: String?) -> Bool {
+            guard let now else { return false }
+            let a = Self.flat(now), b = Self.flat(old)
+            if a == b || text.isEmpty { return a.contains(b) }
+            return isTaken && a.contains(b) && !isStep(now) && !(first.map { a.contains($0) && !b.contains($0) } ?? false)
+        }
+        func others() -> [String?] { beside.map { (try? $0.read())??.facts.value } }
+        // The user, or the page, has written behind all that was sent. That stays.
+        let sent = Self.flat(Self.plain(Self.pieces(text).prefix(parts).joined())), isForeign = !text.isEmpty && left.map { !isOurs($0) && !isBack($0) } ?? false
+        // Whoever opened another app types there now, so this one is not pulled to the front. It may come back by itself.
+        if !(isForeign && Self.flat(Self.plain(left!)).contains(sent)), isHere() || soon(10, isHere) && draft(node) == left {
+            for _ in 0...parts + 2 {  // some editors make more steps of it
+                guard let was = draft(node), !isBack(was), isHere() else { break }
+                let before = others()
+                app.key(Chord("z", [.cmd]))
+                let isChanged = soon(0.6) { self.draft(node).map { $0 != was } ?? false }, now = draft(node) ?? was
+                // An editor that remembers nothing leaves cmd+z to the page, and that may take it to another field.
+                isTaken = isTaken || isChanged
+                if isChanged ? isBack(now) || isStep(now) : others() == before { if isChanged { continue } else { break } }
+                app.key(Chord("z", [.cmd, .shift])); mac.sleep(0.2); break
+            }
+        }
+        let now = draft(node)
+        return (isBack(now), isForeign && now != left ? ". Before that, this stood there:" + Self.told(left!) : "")
+    }
+    static let tellable = 20_000
+    private func gone(_ why: String, _ old: String) -> Stop {
+        memory.lost = "This was all of it:" + Self.told(old)
+        return Stop(why: why + ". " + memory.lost!)
+    }
+    /// With a sign before each line, so that none of them can look like an answer of the tool.
+    private static func told(_ text: String) -> String { "\n" + text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { "> \($0)\n" }.joined() + "Here it ends" }
+    private func draft(_ node: Node) -> String? { (try? node.read())??.facts.text }
+    /// Also after somebody has called it off, because the old text has to come back all the same.
+    private func soon(_ most: Double, _ isSo: () -> Bool) -> Bool {
+        let last = mac.now + most
+        while !isSo() { guard mac.now < last else { return false }; mac.sleep(0.03) }
+        return true
     }
 
     /// All that was ever written stands in the field of a terminal, so there is nothing to select or replace.
@@ -81,13 +170,27 @@ extension Act {
     }
 
     /// Search fields complete by themselves, so there it is enough how it begins.
-    private func stands(_ goal: String, in node: Node, _ before: Facts) throws -> Bool {
+    private func stands(_ goal: String, in node: Node, _ before: Facts, draft: [String] = []) throws -> Bool {
         let now: Facts?
         do { now = try node.read()?.facts } catch let stop as Stop where stop.why == Stop.busy { return false }  // a page that builds its suggestions. It is looked at again
         guard let now, now.value != nil else { return false }
         let a = Self.plain(now.text), b = Self.plain(goal)
-        return a == b || (Rules.isSearch(before) && a.hasPrefix(b))
+        if a == b || Rules.isSearch(before) && a.hasPrefix(b) { return true }
+        // In a draft, the text may have gone into an empty paragraph at the end, and a list shows its sign before the line.
+        let shown = Self.flat(a), line = Self.withoutSign(shown)
+        if Self.runsLeft(shown) { return draft.contains { Self.sameLines(Self.plain($0), a) } }
+        return draft.contains { [shown, line].contains(Self.flat(Self.plain($0))) }
     }
+    /// Hebrew and Arabic are told in the order in which one sees them, so in such a line only the letters themselves can be compared.
+    private static func sameLines(_ goal: String, _ now: String) -> Bool {
+        let a = goal.split(separator: "\n").map { flat(String($0)) }, b = now.split(separator: "\n").map { flat(String($0)) }
+        func letters(_ line: String) -> [Character] { line.filter { $0 != " " }.sorted() }
+        return a.count == b.count && zip(a, b).allSatisfy { want, line in want == line || want == withoutSign(line) || runsLeft(line) && [line, withoutSign(line)].contains { letters($0) == letters(want) } }
+    }
+    private static func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    private static func isEmpty(_ draft: String) -> Bool { withoutSign(draft + " ").isEmpty }
+    private static func withoutSign(_ line: String) -> String { line.replacingOccurrences(of: "^([•◦▪]|[0-9]+\\.)\\s+", with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines) }
+    private static func runsLeft(_ text: String) -> Bool { text.unicodeScalars.contains { (0x590...0x8FF).contains($0.value) || (0xFB1D...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value) } }
     /// Apps make curly quotes and hard spaces by themselves.
     private static func plain(_ text: String) -> String {
         [("\u{00A0}", " "), ("’", "'"), ("‘", "'"), ("“", "\""), ("”", "\"")].reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
