@@ -54,6 +54,7 @@ final class Recipes {
         let known: Set = ["press", "menu", "set", "to", "type", "into", "key", "in", "when", "over", "scroll", "times", "wait", "gone", "seconds", "how", "effect", "icon", "action", "right_press", "window", "collect"]
         var texts: [String] = []
         for s in steps {
+            guard !s.values.contains(where: { ($0 as? String).map(Fit.isNumber) ?? false }) else { return nil }  // a number of one answer means nothing later
             guard s.keys.allSatisfy(known.contains), s["effect"] == nil || s["effect"] as? String == "none" else { return nil }  // no sending, buying, deleting, files or places
             if let into = s["into"] as? String, words(into).contains(where: Rules.message.contains) { return nil }  // what somebody writes to others
             if let t = s["type"] as? String, !texts.contains(t) { texts.append(t) }
