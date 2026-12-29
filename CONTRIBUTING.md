@@ -2,7 +2,7 @@
 
 ```bash
 ./build.sh   # makes build/mitten
-./test.sh    # 1,523 checks with a pretended Mac
+./test.sh    # 1,529 checks with a pretended Mac
 ./release.sh # makes build/mitten.zip, for Apple chips and Intel
 ```
 

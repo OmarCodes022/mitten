@@ -16,7 +16,8 @@ extension Act {
         let node = field.node, range = replaces ? NSRange(location: 0, length: old.utf16.count) : NSRange(location: old.utf16.count, length: 0)
         func ready() throws {
             try focus(node)
-            if !old.isEmpty, !node.select(range) { throw Stop(why: "the text that is in it could not be selected") }
+            // Chrome does what is asked, and says so a moment later.
+            if !old.isEmpty, try !until(most: 0.6, { node.select(range) }) { throw Stop(why: "the text that is in it could not be selected") }
         }
 
         if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
