@@ -50,8 +50,11 @@ This is the reference. For calls to copy, see the [cookbook](cookbook.md). For w
 | A field of a normal Mac app | The text is set directly, also in the background |
 | A field in a web page or an app made like one | The app comes to the front, and keys are sent, in pieces of 20 letters |
 | Before each piece | The app has to be in front, and has to say itself that this field has the focus |
-| After each piece | The field has to show exactly what was typed, within 3 seconds |
+| After each piece | The field has to show exactly what was typed, within 3 seconds. In a draft, breaks and the signs of a list may look different |
 | Text stands there already | Stop, unless `over` says `replace` or `add`. A search is replaced without a word |
+| A draft of several paragraphs on a web page, like a mail | The same, also with lists, links and pictures in it. `replace` takes the old text out first and then types. When a part of it stays, or the typing breaks off, the old text comes back with `cmd+z`, and it stops. When that does not work either, the answer has all of the old text, so one of more than 20,000 letters is not replaced. `add` goes to the very end, so behind a quoted mail |
+| Another app comes in front while a draft is replaced | It is not pulled back, because the user may be typing there. When it comes back by itself within 10 seconds, the old text comes back too. Otherwise the old text is no longer in the field, and the answer says so and has all of it |
+| Hebrew and Arabic in a draft | The page tells such a line in the order in which one sees it, so in that line only the letters are compared, not their order |
 | Something invisible stands there | Counts as empty |
 | `\n` | A new line that sends nothing. Only in fields with several lines |
 | Another window comes in between | The app comes back once, as long as nothing is typed |
