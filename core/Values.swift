@@ -18,7 +18,8 @@ extension Act {
     private static let on: Set = ["on", "1", "true", "yes"], off: Set = ["off", "0", "false", "no"]
 
     func set(_ name: String, _ goal: String, _ step: Job.Step) throws {
-        let (h, tree) = try hit("a slider, switch or list \"\(short(name))\"", step) { try Find.value(name, in: $0, inside: step.inside) }
+        let (h, tree) = try hit("a slider, switch or list \"\(short(name))\"", name, step) { try Find.value(name, in: $0, inside: $1) }
+        guard h.target.facts.kind != nil else { throw Stop(why: "\"\(short(name))\" is no slider, switch or list, but \(short(h.target.line))") }
         try allow(h.target, tree, step, exact: h.exact)
         let node = h.target.node, facts = h.target.facts
         switch facts.kind {
