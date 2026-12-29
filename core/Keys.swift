@@ -4,6 +4,7 @@ import Foundation
 struct Chord: Equatable {
     enum Held: String, CaseIterable { case cmd, shift, option, control }
     let key: String, held: Set<Held>
+    var seconds = 0.0  // how long it is held down, in a game
     static let named = ["return", "escape", "tab", "space", "delete", "forward_delete", "up", "down", "left", "right", "home", "end", "page_up", "page_down"] + (1...20).map { "f\($0)" }
     static let help = "a letter, a digit or one of \(named.prefix(14).joined(separator: ", ")), f1 to f20, with cmd, shift, option or control before it, like cmd+shift+s"
 
@@ -14,9 +15,11 @@ struct Chord: Equatable {
         guard let last = parts.popLast(), Self.named.contains(last) || last.count == 1 && last.unicodeScalars.allSatisfy({ $0.value > 0x20 && $0.value != 0x7F }) else { return nil }
         let held = parts.compactMap(Held.init)
         guard held.count == parts.count, Set(held).count == held.count else { return nil }
-        if last.count == 1, Set(held).isSubset(of: [.shift]) { return nil }  // a letter alone is typed, not pressed
+        if last.count == 1, Set(held).isSubset(of: [.shift]), !last.allSatisfy({ $0.isLetter || $0.isNumber }) { return nil }
         self.init(last, Set(held))
     }
+    /// A letter alone is typed, not pressed. Only games take it as a key, and only there something happens while it is held.
+    var isForGames: Bool { seconds > 0 || key.count == 1 && isPlain }
     var words: String { (Held.allCases.filter(held.contains).map(\.rawValue) + [key]).joined(separator: "+") }
     var isPlain: Bool { held.isSubset(of: [.shift]) }
     /// The ones that press what has the focus, or the main button.
@@ -39,6 +42,7 @@ struct Chord: Equatable {
 /// Keys that go to the app as it stands, not to a field that was named.
 extension Act {
     func key(_ chord: Chord, _ times: Int, _ step: Job.Step) throws {
+        if chord.isForGames { return try play(chord, times, step) }
         // Each time anew: the key before may have opened a question, or led to another page.
         var quiet: Node?
         for n in 0..<times {

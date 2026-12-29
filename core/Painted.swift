@@ -24,7 +24,28 @@ extension Act {
         guard mac.now - seenPainting >= 1 else { return }
         seenPainting = mac.now
         guard let tree = try trees().first, tree.isBlind, let box = tree.facts.box ?? tree.node.frame() else { return }
-        if app.picture(in: box)?.words.contains(where: { Rules.answersPermission([$0.text]) }) == true { seenPainting = -9; throw Stop(why: Self.permission) }
+        let texts = app.picture(in: box)?.words.map(\.text)
+        sees = texts != nil
+        if let texts, texts.contains(where: { Rules.answersPermission([$0]) }) || Rules.asksPainted(texts) { seenPainting = -9; throw Stop(why: Self.permission) }
+    }
+
+    /// A letter as a key, or a key that is held down. Anywhere else it would write something, or answer something.
+    func play(_ chord: Chord, _ times: Int, _ step: Job.Step) throws {
+        let no = "a letter alone is typed, not pressed, and only plain keys are held, in a window that draws all by itself, like a game"
+        // An app that is just waking up looks the same.
+        guard step.inside == nil, chord.isPlain, awake(app, { try trees() }).first?.isBlind == true else { throw Stop(why: no) }
+        if Rules.isTerminal(app) { try readsTerminals(step.move) }
+        if chord.presses, step.effect == nil { throw Stop(why: "nobody knows what \(chord.words) presses here. Say what it does with effect") }
+        if chord.key.hasSuffix("delete"), let no = Rules.objection(chord.judge(inField: false), step.effect) { throw Stop(why: "\(chord.words): \(no)") }
+        for n in 0..<times {
+            if n > 0 { mac.sleep(0.03) }
+            try front(); try asksNoPainted(); try stillFree()
+            if !sees, chord.key.count == 1, step.effect == nil { throw Stop(why: "nobody can see what this window shows, so \(chord.words) may answer something. Say what it does with effect") }
+            guard app.isFront() else { throw Stop(why: "another window came in front of the app after \(n) times") }
+            guard try trees().first?.isBlind == true else { throw Stop(why: no) }
+            began = true
+            app.key(chord)
+        }
     }
 
     /// Presses a word that is only painted. false when there is no picture to be had, or not this word in it.
@@ -35,7 +56,7 @@ extension Act {
         let ranked = all.compactMap { w in match(w.text, name).map { ($0, w) } }, best = ranked.map(\.0).min(), fit = ranked.filter { $0.0 == best }.map(\.1)
         if fit.isEmpty { return false }  // it may come in a moment, or the app begins to tell something
         guard fit.count == 1 else { throw Stop(why: "\"\(short(name))\" is in its picture \(fit.count) times. Use press_at", near: fit.map { "\"\(short($0.text))\" at \(Int($0.box.midX)),\(Int($0.box.midY))" }) }
-        if let no = Rules.objection(Rules.judge([fit[0].text]), step.effect) { throw Stop(why: "\"\(short(fit[0].text))\": \(no)") }
+        if let no = Rules.objection(Rules.judge([fit[0].text], asked: all.map(\.text).filter(Rules.isQuestion)), step.effect) { throw Stop(why: "\"\(short(fit[0].text))\": \(no)") }
         try front()
         let place = CGPoint(x: fit[0].box.midX, y: fit[0].box.midY)
         guard app.at(place) != nil else { throw Stop(why: "another window lies over it") }
