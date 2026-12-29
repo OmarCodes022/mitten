@@ -107,14 +107,21 @@ enum Rules {
     private static let goOn = Set(["ok", "yes", "continue", "proceed", "next", "done", "confirm", "oui", "continuer", "valider", "suivant", "confirmer", "ja", "weiter", "fortfahren", "si", "continuar", "continua", "doorgaan", "sim"])
     private static func list(_ s: String) -> [[String]] { s.split(separator: ",").map { words(String($0)) } }
 
+    /// "New Post" opens an empty one, and "Order history" is something to read. Only these exact pairs: "Create post" may be the last button,
+    /// and in "Post status" or "Purchase summary" the first word may be the verb.
+    private static let onlyOpens = Set(["new post", "post history", "post guidelines", "post insights", "post analytics", "order history", "purchase history"].map(words))
+    /// The inner name of such a button may say the same, like new-post-button. What else is in it counts.
+    private static func withoutNewPost(_ w: [String]) -> [String] { w.place(of: ["new", "post"]).map { Array(w[..<$0] + w[($0 + 2)...]) } ?? w }
+
     enum Verdict: Equatable { case fine, unclear(String), looks(Effect, hard: Bool) }
 
     /// hard: the button itself is called that, so that "none" is not believed. dialog: the words around a button like OK.
     static func judge(_ names: [String], hints: [String] = [], content: Bool = false, dialog: [String] = []) -> Verdict {
         let all = names.map(words).filter { !$0.isEmpty }
         if all.isEmpty { return .unclear("it has no name") }
+        let risks = all.filter { !onlyOpens.contains($0) }
         for (effect, phrases) in risky {
-            let places = all.flatMap { w in phrases.compactMap { w.place(of: $0) } }
+            let places = risks.flatMap { w in phrases.compactMap { w.place(of: $0) } }
             if let first = places.min() { return .looks(effect, hard: !content && first < 2) }
         }
         if all.contains(where: { $0.count <= 3 && goOn.contains($0[0]) }) {
@@ -123,7 +130,7 @@ enum Rules {
         }
         if all.contains(where: { w in !small.contains(w) && clear.contains { w.place(of: $0) == 0 } }) { return .unclear("it may empty more than a field") }
         if all.contains(where: { w in !signIn.contains(w) && unclear.contains { w.place(of: $0).map { $0 < 2 } ?? false } }) { return .unclear("it may do something that cannot be undone") }
-        let hidden = hints.map(hintWords)
+        let hidden = hints.map(hintWords).map { risks.isEmpty ? withoutNewPost($0) : $0 }
         for (effect, phrases) in risky where hidden.contains(where: { w in phrases.contains { w.place(of: $0) != nil } }) { return .unclear("inside the app it is called \(effect.rawValue)") }
         let letters = names.joined().unicodeScalars.filter(\.properties.isAlphabetic)
         if letters.contains(where: { $0.value > 0x24F && !(0x1E00...0x1EFF).contains($0.value) }) { return .unclear("its name is in a script this tool cannot judge") }
