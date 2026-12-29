@@ -9,22 +9,27 @@ final class Act {
     private var typed: String?      // what was read there at the end
     var shut: (() -> Void)?         // closes what an icon has opened
     var said: [String] = []         // what has to be told at the end
-    var seenPainting = -9.0
+    var seenPainting = -9.0, sees = false  // whether there was a picture to look at
     var behind = false              // the app must not come to the front, because the user works in another one
     var image: Data?                // of a window that tells nothing
     private var roots: [Seen] = []  // keeps what was read alive
     var clickedAt: CGPoint?         // of the last right click, where a menu may lie
     var searched: Left?             // until something of the new page is used
+    var typedOn = Left([])          // the page before the last typing. Under open suggestions, some hide all the rest
     private var end = 0.0
     var collected: [String] = []    // what the lists had, for the answer
     var began = false               // the present step has done something already
+    var landed: (app: Program, before: [Seen])?  // where the last step has dragged something to
 
-    static let patience = 4.0, longest = 600.0, pause = 0.12
+    private(set) var fits: (app: String, all: [Fit]) = ("", [])  // what the call before could not tell apart
+
+    static let patience = 4.0, longest = 600.0, pause = 0.12, soon = [0.6, 0.8]
     init(_ mac: Mac, _ memory: Memory = Memory(), stopped: @escaping () -> Bool = { false }) { self.mac = mac; self.memory = memory; self.stopped = stopped }
 
     func run(_ job: Job) -> (text: String, failed: Bool) {
         var at = 0
         end = mac.now + Self.longest; behind = job.behind
+        fits = memory.fits; memory.fits = ("", [])  // only for this call
         let copying = copyAndPaste(job)
         var mine: Any?
         func giveBack(_ since: Int) { if let old = mine { mac.sleep(0.6); if mac.copies() == since { mac.restore(old) }; mine = nil } }
@@ -37,9 +42,12 @@ final class Act {
             }
             if !job.steps.isEmpty, !job.beginsWithIcon, let no = lock() { throw Stop(why: no) }
             if job.steps.isEmpty, job.done == nil { return (look("\(app.name) shows", job.view), false) }
-            let old = job.done == nil || job.beginsWithIcon ? [] : try trees(), before = job.done.map { done in old.contains { shows($0, done) } } ?? false
+            // A page takes text only in front, and behind other apps it may need seconds for each answer. So it comes before the first question.
+            if !behind, job.types, memory.pages.contains(app.id) { mac.answers(within: Self.soon[0]); if !app.isFront() { app.bringToFront() } }  // one that is there already would need 0.4 s for nothing
+            var old = job.done == nil || job.beginsWithIcon ? [] : try trees(), before = job.done.map { done in old.contains { shows($0, done) } } ?? false
+            let first = app.id
             for (n, step) in job.steps.enumerated() {
-                at = n + 1; began = false
+                at = n + 1; began = false; landed = nil
                 try goOn()
                 if n > 0, step.app == nil, let no = lock() { throw Stop(why: no) }  // the step before may have led to another page
                 if copying?.first == n { mine = mac.clipboard() }
@@ -48,11 +56,19 @@ final class Act {
                 if copying?.last == n { giveBack({ if case .branch = step.move { return mac.copies() }; return copies }()) }  // what the user copies after that is theirs
             }
             at = job.steps.count + 1; began = false
+            if let landed { app = landed.app; old = landed.before; before = job.done.map { done in old.contains { shows($0, done) } } ?? false } else if app.id != first { (old, before) = ([], false) }  // the proof stands where it went, or in the app where the job ends
             let did = (job.steps.isEmpty ? "" : "Done: \(job.steps.count) \(job.steps.count == 1 ? "step" : "steps"). ") + drafted(job) + said.map { $0 + " " }.joined() + (collected.isEmpty ? "" : "\n" + collected.joined(separator: "\n") + "\n")
-            func after() -> String { job.view == View() ? "" : "\n" + look("\(app.name) shows now", job.view) }
+            func after() -> String {
+                if !job.steps.isEmpty, let find = job.view.find { _ = try? until(most: 1.5) { let now = try self.menus() + self.trees(); return now.allSatisfy(\.isBlind) || now.contains { $0.all.contains { $0.holds(find) } } } }  // what was just done may need a moment
+                return job.view == View() ? "" : "\n" + look("\(app.name) shows now", job.view)
+            }
             guard let done = job.done else { return (did + (job.view == View() ? "Not checked, because there was no done_when." : after()), false) }
             if !drafted(job).isEmpty, let text = typed, match(text, done) != nil { return (did + "That is what done_when asks for." + after(), false) }
-            guard try before && searched == nil && !job.steps.isEmpty && stays(done) || proven(done, old) else { throw Stop(why: "all steps are done, but \"\(short(done))\" is not there") }
+            guard try before && searched == nil && !job.steps.isEmpty && stays(done, old) || proven(done, old, most: job.steps.isEmpty ? Self.patience : Self.forProof) else {
+                if job.steps.isEmpty { throw Stop(why: "\"\(short(done))\" is not there") }
+                // Whoever begins anew here starts another song over the one that is loading.
+                throw Stop(why: "all steps are done and confirmed, but \"\(short(done))\" is not there after \(Int(Self.forProof)) seconds. It may only need longer, so the next call is one look: {\"app\": \"\(app.name)\", \"steps\": [{\"wait\": \"\(short(done))\"}], \"find\": \"\(short(done))\"}")
+            }
             return (did + "\"\(short(done))\" is there" + (before && !job.steps.isEmpty ? ", as it was before the job. Each step was confirmed by itself, so there is no need to look again." : ".") + after(), false)
         } catch {
             let stop = error as? Stop ?? Stop(why: "\(error)")
@@ -61,7 +77,7 @@ final class Act {
             text += ": \(stop.why)."
             if at > 1 { text += at == 2 ? " Step 1 is done, do not repeat it." : " Steps 1 to \(min(at - 1, job.steps.count)) are done, do not repeat them." }
             if began, at <= job.steps.count { text += " This step may have done something already: look before you try again." }
-            if !stop.near.isEmpty { text += "\nThese fit:\n" + stop.near.joined(separator: "\n") }
+            if !stop.near.isEmpty { text += "\n" + listed(stop) }
             if app != nil, stop.near.isEmpty { text += "\n" + look("The window shows") }
             return (text, true)
         }
@@ -105,10 +121,18 @@ final class Act {
     /// Every window anew, the one with the focus first. Of a window with a sheet only the sheet.
     /// An app that builds a page may not answer for a moment. Reading changes nothing, so it is asked again.
     func trees() throws -> [Seen] {
-        for again in 0... {
-            do { roots = try app.windows().compactMap { try Seen.read($0) }; break } catch let stop as Stop where stop.why == Stop.busy && again < (app.isNew ? 8 : 3) {  // one that has just started needs longer
+        let first = memory.slow[app.id].map { mac.now - $0.at < 60 ? $0.from : 0 } ?? 0
+        for again in first... {
+            // While a page is built, single questions are lost. Asked again soon, they are answered at once. A slow app gets its time after that.
+            mac.answers(within: again < Self.soon.count ? Self.soon[again] : Self.usual)
+            defer { mac.answers(within: Self.usual) }
+            do {
+                roots = try app.windows().compactMap { try Seen.read($0) }
+                if again > first { memory.slow[app.id] = (min(again, Self.soon.count), mac.now) }  // not from the beginning at each look
+                break
+            } catch let stop as Stop where stop.why == Stop.busy && again < (app.isNew ? 10 : 5) {  // one that has just started needs longer
                 try goOn()
-                mac.sleep(0.4)
+                mac.sleep(again < Self.soon.count ? 0.05 : 0.4)
             }
         }
         return roots.map(\.front)
@@ -124,16 +148,31 @@ final class Act {
         }
         return false
     }
-    func hit(_ what: String, _ step: Job.Step, _ look: (Seen) throws -> Find.Hit?) throws -> (Find.Hit, Seen) {
+    func hit(_ what: String, _ name: String, _ step: Job.Step, _ look: (Seen, String?) throws -> Find.Hit?) throws -> (Find.Hit, Seen) {
+        let fit = fit(name)
         func find() throws -> (Find.Hit, Seen) {
             var found: (Find.Hit, Seen)?
             let only = step.effect == .send ? 1 : Int.max  // the window in which it was proven where it goes
-            _ = try until { for tree in try self.trees().prefix(only) { if let h = try look(tree) { found = (h, tree); return true } }; return false }
-            guard let found else { throw Stop(why: "\(what) is not there") }
-            return found
+            _ = try until(most: fit == nil ? Self.patience : 1) {
+                for tree in try self.trees().prefix(only) {
+                    guard let h = try fit != nil ? self.numbered(fit!, name, tree) : look(tree, step.inside) else { continue }
+                    found = (h, tree); return true
+                }
+                return false
+            }
+            if let found { return found }
+            if fit != nil { throw Stop(why: "what was \"\(name)\" has changed or is gone") }
+            if let inside = step.inside, searched == nil { try elsewhere(what, inside, look) }
+            throw Stop(why: "\(what) is not there" + (Fit.isNumber(name) ? ". A number only counts in the call right after the answer that gave it" : ""))
         }
-        let found = try notOld(try find(), find)
+        let found = try notOld(try find(), step.when, find)
         guard found.0.target.facts.enabled else { throw Stop(why: "\(what) is there, but switched off") }
+        return found
+    }
+    /// By its name, or by a number. That may also be one of a button, and whoever wants to type would press it.
+    func field(_ name: String, _ step: Job.Step) throws -> (Find.Hit, Seen) {
+        let found = try hit("a field \"\(short(name))\"", name, step) { try Find.field(name, in: $0, inside: $1) }
+        guard found.0.target.facts.isField else { throw Stop(why: "\"\(short(name))\" is no field, but \(short(found.0.target.line))") }
         return found
     }
 
@@ -142,29 +181,32 @@ final class Act {
     private func one(_ step: Job.Step) throws {
         if let name = step.app {
             let new = try mac.program(name, opens: !behind)
-            if new.id != app.id { app.letGo(); (app, typedIn, searched) = (new, nil, nil) }
+            if new.id != app.id { app.letGo(); (app, typedIn, searched, typedOn) = (new, nil, nil, Left([])) }
             if let no = lock() { throw Stop(why: no) }
         }
         switch step.move { case .menu where step.when == nil, .window, .icon: break; default: try open() }
         try passesTerminal(step.move)
+        var isProven = false
         if let when = step.when, step.effect != .send, let old = searched {
-            guard try arrived(when, old) else { throw Stop(why: "the page with \"\(short(when))\" did not come after the search") }
+            isProven = try arrived(when, old)
+            guard isProven else { throw Stop(why: "the page with \"\(short(when))\" did not come after the search") }
         }
         // Until something is used, everything is about the page that comes.
         defer { switch step.move { case .press, .pressAt, .set, .right, .drag, .type: searched = nil; default: break } }
-        if let when = step.when, !(try until { try self.proves(when, step.effect) }) {
+        // Where something is dragged into another app, that one has to say where it goes.
+        if let when = step.when, !isProven, !step.goesElsewhere, !(try until { try self.proves(when, step.effect) }) {
             throw Stop(why: "\"\(short(when))\" is not on the screen" + (step.effect == .send ? " as the title of the open chat, so it is not proven where this goes" : ""))
         }
         switch step.move {
         case .menu(let path): try menu(path, step)
         case .icon(let name): try icon(name, step)
         case .fill(let name, let most):
-            let (h, tree) = try hit("a field \"\(short(name))\"", step) { try Find.field(name, in: $0, inside: step.inside) }
+            let (h, tree) = try field(name, step)
             if tree.asksPermission { throw Stop(why: Self.permission) }
             try fill(h.target, most)
         case .press(let name, let how, let times): try press(name, how, times, step)
-        case .type(let text, let field):
-            let (h, tree) = try hit("a field \"\(short(field))\"", step) { try Find.field(field, in: $0, inside: step.inside) }
+        case .type(let text, let name):
+            let (h, tree) = try field(name, step)
             try type(text, h.target, tree, step.over)
         case .key(let key, let times): try self.key(key, times, step)
         case .pressAt(let place, let how, let times): try pressAt(place, how, times, step)
@@ -176,13 +218,14 @@ final class Act {
             for inner in (try searched.map { try arrived(text, $0) } ?? until(most: 1.5) { try self.trees().contains { self.shows($0, text) } }) ? yes : no {
                 try goOn()
                 if inner.app == nil, let why = lock() { throw Stop(why: why) }
-                do { try one(inner) } catch let e as Stop { throw Stop(why: "\(inner.words): \(e.why)", near: e.near) }
+                do { try one(inner) } catch let e as Stop { throw Stop(why: "\(inner.words): \(e.why)", near: e.near, hits: e.hits) }
             }
         case .file(let path, let field): try file(path, field, step)
         case .right(let name): try rightPress(name, step)
         case .wait(let text, let gone, let most): try wait(text, gone, most)
         case .scroll(let way, let times): try scroll(way, times, step)
-        case .drag(let name, let to): try drag(name, to, step)
+        case .drag(let name, let to, nil): try drag(name, to, step)
+        case .drag(let name, let to, let other?): try drag(name, to, of: other, step)
         }
         // Something else may have the focus now, so the next key asks the app for it.
         switch step.move { case .type, .key, .file, .wait, .scroll, .branch: break; default: typedIn = nil }
@@ -212,25 +255,32 @@ final class Act {
     private func press(_ name: String, _ how: How?, _ times: Int, _ step: Job.Step) throws {
         let from = mac.now
         let found: (Find.Hit, Seen)
-        do { found = try hit("\"\(short(name))\"", step) {
+        do { found = try hit("\"\(short(name))\"", name, step) { window, part in
             // Only in a window that goes on telling nothing. Others are just waking up.
-            if $0.isBlind, !Rules.isClaude(self.app), step.extra == nil, self.mac.now - from >= (self.memory.waited[self.app.id].map { self.mac.now - $0 < 60 } ?? false ? 0 : 1) {
+            if window.isBlind, !Rules.isClaude(self.app), step.extra == nil, self.mac.now - from >= (self.memory.waited[self.app.id].map { self.mac.now - $0 < 60 } ?? false ? 0 : 1) {
                 self.memory.waited[self.app.id] = self.mac.now
-                if try self.pressPainted(name, $0, how, times, step) { throw Pressed.yes }
+                if try self.pressPainted(name, window, how, times, step) { throw Pressed.yes }
             }
             for menu in try self.menus() { if let h = try Find.pressable(name, in: menu, inside: nil) { return h } }  // it lies above the window
-            if let h = try Find.pressable(name, in: $0, inside: step.inside) { return h }
-            if let field = try Find.field(name, in: $0, inside: step.inside), field.exact { throw Stop(why: "\"\(short(name))\" is a field. Do not press it, use type with into") }
-            return how == nil ? nil : try Find.thing(name, in: $0, inside: step.inside)  // with the mouse, anything can be clicked
+            // A file "box" is meant sooner than a button "Open box folder".
+            let button = Result { try Find.pressable(name, in: window, inside: part) }
+            if case .success(let h?) = button, h.exact { return h }
+            if case .failure(let e) = button, (e as? Stop)?.hits.first?.exact != false { throw e }
+            if let file = try Find.label(name, in: window, inside: part) { return file }
+            if let h = try button.get() { return h }
+            if let field = try Find.field(name, in: window, inside: part), field.exact { throw Stop(why: "\"\(short(name))\" is a field. Do not press it, use type with into") }
+            return try how == nil ? nil : Find.thing(name, in: window, inside: part)  // with the mouse, anything can be clicked
         } } catch Pressed.yes { return }
         let (h, tree) = found
         if let extra = step.extra {
             if Rules.answersPermission(h.target.names) || tree.asksPermission { throw Stop(why: Self.permission) }
             return try act(extra, on: h.target, tree, step)
         }
-        try allow(h.target, tree, step, named: h.named.names, exact: h.exact)
+        let isLabel = h.target.facts.isField
+        try allow(h.target, tree, step, named: h.named.names + (isLabel ? [name] : []), exact: h.exact)
         let count = mac.copies()
-        if let how { try click(h.target, how, times, step) } else { try push(h.target.node, h.target.facts) }
+        memory.pressed = (app.id, [tree])
+        if let how = how ?? (isLabel ? .click : nil) { try click(h.target, how, times, step) } else { try push(h.target.node, h.target.facts) }
         try copied(since: count, by: h.target.names)
     }
     /// What each press, click and change has to pass.
@@ -240,13 +290,19 @@ final class Act {
         // A plain switch counts as one only where nothing around it asks: not in a dialog, and not next to a button that answers.
         if Rules.refuses(names), tree.asksPermission { throw Stop(why: Self.permission) }
         // A menu with one of these in it is the menu for it, whatever the others are called.
-        if Rules.setsMode(app, names, target.facts.role) || isAmongModes(target) { throw Stop(why: Rules.mode) }
+        if Rules.raises(names) || Rules.setsMode(app, names, target.facts.role) || isAmongModes(target) { throw Stop(why: Rules.mode) }
         if Rules.opensAccess(app, names) { throw Stop(why: Self.permission) }
         let isPlain = Rules.isPlainSwitch(target.facts) && !Rules.isClaude(app) && dialog == nil && !tree.facts.isDialog && !tree.asksPermission
         if Rules.answersPermission(names) && !isPlain || (dialog ?? (tree.facts.isDialog ? tree : nil))?.asksPermission == true { throw Stop(why: Self.permission) }
-        let verdict = Rules.judge(names, hints: target.facts.hints, content: Facts.content.contains(target.facts.role) && !(target.facts.role == "AXGroup" && words(name).count == 1), dialog: dialog?.all.flatMap(\.facts.names) ?? [])
+        // Many windows and pages do not say that they are a dialog. So what stands close to an OK counts.
+        if Rules.saysYes(names), let part = dialog ?? target.part, part.asksPermission, !part.all.flatMap(\.facts.names).contains(where: { $0.lowercased().contains("cookie") }) { throw Stop(why: Self.permission) }
+        let verdict = Self.verdict(target, names)
         if let no = Rules.objection(verdict, step.effect) { throw Stop(why: "\"\(short(name))\": \(no)") }
         if verdict != .fine || (step.effect ?? .none) != .none, !exact { throw Stop(why: "for something like this, the whole name is needed: \"\(short(name))\"") }
+    }
+    static func verdict(_ target: Seen, _ names: [String]) -> Rules.Verdict {
+        // The name of a file is a field, and content.
+        Rules.judge(names, hints: target.facts.hints, content: target.facts.isField || Facts.content.contains(target.facts.role) && !(target.facts.role == "AXGroup" && words(names.first ?? target.line).count == 1), dialog: target.dialog?.all.flatMap(\.facts.names) ?? [], asked: (target.dialog ?? target.part)?.all.flatMap(\.facts.names).filter(Rules.isQuestion) ?? [])
     }
     private func isAmongModes(_ target: Seen) -> Bool {
         guard Rules.isClaude(app), ["AXMenuItem", "AXRadioButton", "AXButton"].contains(target.facts.role), let menu = target.ups.first(where: { ["AXMenu", "AXRadioGroup", "AXList"].contains($0.facts.role) }) else { return false }
@@ -283,7 +339,10 @@ final class Act {
             guard try items(node).isEmpty else { throw Stop(why: "\"\(short(name))\" opens a further menu, so name what is in it") }
             if Rules.answersPermission(facts.names) { throw Stop(why: Self.permission) }
             if n > 0, level.contains(where: { Rules.setsMode(app, $0.1.names) }) { throw Stop(why: Rules.mode) }
-            if let no = Rules.objection(Rules.judge(facts.names, hints: facts.hints), step.effect) { throw Stop(why: "\"\(short(name))\": \(no)") }
+            var verdict = Rules.judge(facts.names, hints: facts.hints)
+            // "Hidden Layers" below "Delete" deletes them.
+            if verdict == .fine, n > 1, case .looks(let effect, _)? = path[1..<n].map({ Rules.judge([$0]) }).first(where: { if case .looks(let e, _) = $0 { return e != .buy }; return false }) { verdict = .looks(effect, hard: false) }
+            if let no = Rules.objection(verdict, step.effect) { throw Stop(why: "\"\(short(name))\": \(no)") }
             let count = mac.copies()
             try push(node, facts)
             try copied(since: count, by: [name])

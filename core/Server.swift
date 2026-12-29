@@ -3,27 +3,27 @@ import Foundation
 /// The little of MCP that is needed: one JSON object in each line.
 enum Server {
     static let about = """
-        Does a whole job in the apps of this Mac, in one call. Put in all steps you can foresee. It finds things by their \
+        Does a whole job in the apps of this Mac, in one call. Put in all steps you foresee. It finds things by their \
         name in the window or menu bar, waits for each up to 4 seconds, and stops at the first thing it cannot confirm: then it says \
-        where, which steps are done, and what the window shows. Without steps it only says that. A step opens the app if needed.
-        Without app and steps, it tells the whole screen: all windows, what can be used and what is written. \
-        Use that instead of a picture. Games come with one.
+        where, which steps are done, and what the window shows. Without steps it only says that.
+        Without app and steps, it tells the whole screen: all windows and what is in them. \
+        Use that, not a picture. Games come with one.
         A step is one of:
         {"menu": ["File", "New"]} from the menu bar.
         {"press": "Shuffle"} a button, link, row or tab. how: click, double, triple, right, hold (times: seconds), hover, cmd, shift or option uses the mouse. \
-        action: "Close" does something else that the app offers for it.
+        action: "Close" does something else the app offers.
         {"press_at": [400, 300]} by its place, for what has no name.
         {"icon": "Wi-Fi"} opens any icon of the menu bar for the next steps. "Clock" has the notifications.
         {"set": "Volume", "to": "40%"} a slider, a switch to "on" or "off", a list to one of its names, a date like 2027-03-14, a color like #ff8800.
         {"type": "Daft Punk", "into": "Search"} \\n is a new line. over: "replace" or "add" when there is text already.
-        {"key": "return"} to the field of the type step before, or in: a field. Also escape, tab, f5, and shortcuts like cmd+shift+s. times: how often.
-        {"right_press": "Song"} opens its menu. {"drag": "Song", "to": "Playlist"}. {"file": "/path/a.jpg", "into": "Message"}.
-        {"scroll": "down"} half a page, times. {"collect": "Playlist"} reads a long list to its end.
+        {"key": "return"} to the field of the type step before, or in: a field. Also escape, tab, f5, and shortcuts like cmd+shift+s. times: how often. Games take letters too, with effect: none. seconds holds it.
+        {"right_press": "Song"} opens its menu. {"drag": "Song", "to": "Playlist"}. to_app: when that is in another app, with a done_when from there. {"file": "/path/a.jpg", "into": "Message"}.
+        {"scroll": "down"} half a page, times. {"collect": "Playlist"} reads a whole list.
         {"wait": "Finished"} or {"gone": "Loading"} for what takes long. seconds: up to 600.
         {"window": "left"} half of the display, also right, fill, minimize, close.
         {"if": "Accept cookies", "then": [steps], "else": [steps]}. {"each": ["a", "b"], "do": [steps with $ for the word]}.
         More for a step: when: a text that has to be on the screen first, for each step after a search or a change of page, like type, key return, \
-        {"press": "Shuffle", "when": "Daft Punk"}, all in one call. in: the part of the window. app: another app from here on. effect: "send", "buy" or "delete", only when the user \
+        {"press": "Shuffle", "when": "Daft Punk"}. in: the part of the window. app: another app from here on. effect: "send", "buy" or "delete", only when the user \
         asked for exactly that; "none" when surely none of these. To send, when has to be the whole name of the open chat, from its top.
         For the call: show: "all" for whole texts and every line, "changes" for what is new since your last look. find: "invoice" tells only where that stands. \
         behind: true leaves the app behind the others, while the user works.
@@ -37,7 +37,7 @@ enum Server {
          "inputSchema": ["type": "object", "additionalProperties": false, "required": ["steps"], "properties": [
             "app": ["type": "string", "description": "Name or bundle id of the running app. Leave it out to see the whole screen"],
             "steps": ["type": "array", "maxItems": 100, "items": ["type": "object", "additionalProperties": false, "properties": [
-                "menu": ["type": "array", "items": string, "minItems": 2], "press": string, "icon": string, "action": string, "fill": string, "right_press": string, "type": string, "into": string, "drag": string, "to": string, "set": string, "wait": string, "gone": string, "collect": string, "draw": ["type": "array", "items": ["type": "array", "items": ["type": "number"]] as [String: Any]], "app": string,
+                "menu": ["type": "array", "items": string, "minItems": 2], "press": string, "icon": string, "action": string, "fill": string, "right_press": string, "type": string, "into": string, "drag": string, "to": string, "to_app": string, "set": string, "wait": string, "gone": string, "collect": string, "draw": ["type": "array", "items": ["type": "array", "items": ["type": "number"]] as [String: Any]], "app": string,
                 "each": ["type": "array", "items": string], "do": inner, "if": string, "then": inner, "else": inner, "file": string, "window": ["type": "string", "enum": Spot.allCases.map(\.rawValue)], "seconds": ["type": "number"],
                 "press_at": ["type": "array", "items": ["type": "number"], "minItems": 2, "maxItems": 2] as [String: Any], "how": ["type": "string", "enum": How.allCases.map(\.rawValue)],
                 "scroll": ["type": "string", "enum": Way.allCases.map(\.rawValue)], "times": ["type": "integer", "minimum": 1, "maximum": 20],

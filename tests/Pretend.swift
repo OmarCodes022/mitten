@@ -57,7 +57,9 @@ final class FakeApp: Program {
     func scroll(_ way: Way, _ place: CGPoint, _: Double) { scrolled.append(way); onScroll?(way) }
     var drawn: [[CGPoint]] = []
     func draw(_ line: [CGPoint]) { drawn.append(line) }
-    func drag(_ from: CGPoint, _ to: CGPoint) { drags.append((from, to)) }
+    func drag(_ from: CGPoint, _ to: CGPoint, slowly: Bool) { drags.append((from, to)); slow = slowly; onDrag?() }
+    var onDrag: (() -> Void)?, takes = true
+    var slow = false
     func softReturn() { if sendsOnBreak { focus?.facts.value = "" } else { focus?.put("\n") } }
     init(_ id: String, _ name: String, _ wins: FakeNode...) { self.id = id; self.name = name; self.wins = wins; wins.forEach { $0.adopt(self, nil) } }
     func windows() -> [Node] { hidden ? [] : wins }
@@ -111,7 +113,8 @@ final class FakeNode: Node {
     func write(_ text: String) -> Bool { if takesWrite { facts.value = text }; return takesWrite }
     func defaultButton() -> Node? { main }
     var page: String?, marked: String?, small = false, isFulls = false, fixed = false
-    func place(_ b: CGRect) { if !fixed { box = b } }
+    var onPlace: (() -> Void)?
+    func place(_ b: CGRect) { if !fixed, !isFulls { box = b; onPlace?() } }
     func hide(_ yes: Bool) { small = yes }
     func isHidden() -> Bool { small }
     func full(_ yes: Bool) { isFulls = yes }

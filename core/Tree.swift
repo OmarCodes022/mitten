@@ -29,6 +29,8 @@ final class Seen {
     var isSecret: Bool { facts.isField && Rules.isSecret(facts) }
     var isWeb: Bool { facts.role == "AXWebArea" || ups.contains { $0.facts.role == "AXWebArea" } }
     var dialog: Seen? { ([self] + ups).first { $0.facts.isDialog } }
+    /// What stands close to it: the largest part around it that is still small.
+    var part: Seen? { ups.prefix(12).prefix { $0.count(upTo: 40) < 40 }.last }
     /// A sheet blocks the rest of its window.
     var front: Seen { all.last { $0.facts.role == "AXSheet" } ?? self }
 

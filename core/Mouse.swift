@@ -51,8 +51,7 @@ extension Act {
     func drag(_ name: String, _ to: String, _ step: Job.Step) throws {
         let (h, tree) = try thing(name, step), (goal, _) = try thing(to, step)
         try mayUse(h, tree)
-        // Where it goes decides what happens: the trash deletes, a chat may send.
-        if let no = Rules.objection(Rules.judge(goal.target.names, hints: goal.target.facts.hints, content: Facts.content.contains(goal.target.facts.role)), step.effect) { throw Stop(why: "\"\(short(to))\": \(no)") }
+        try mayDrop(goal, to, step)
         try front()
         let from = try place(of: h.target), end = try place(of: goal.target)
         _ = try mayClick(end, goal.target, step, drops: true)
@@ -60,28 +59,35 @@ extension Act {
         try goOn()
         guard app.at(from) != nil else { throw Stop(why: "another window came over it") }
         began = true
-        app.drag(from, end)
+        app.drag(from, end, slowly: false)
     }
 
-    private func thing(_ name: String, _ step: Job.Step) throws -> (Find.Hit, Seen) {
-        try hit("\"\(short(name))\"", step) { try Find.thing(name, in: $0, inside: step.inside) }
+    /// Where it goes decides what happens: the trash deletes, a chat may send. In Finder, the text of a field is the name.
+    func mayDrop(_ goal: Find.Hit, _ to: String, _ step: Job.Step) throws {
+        if let no = Rules.objection(Rules.judge(goal.target.facts.isField && goal.target.facts.text == to ? [to] : goal.target.names, hints: goal.target.facts.hints, content: Facts.content.contains(goal.target.facts.role)), step.effect) { throw Stop(why: "\"\(short(to))\": \(no)") }
     }
-    private func mayUse(_ h: Find.Hit, _ tree: Seen) throws {
+
+    func thing(_ name: String, _ step: Job.Step) throws -> (Find.Hit, Seen) {
+        try hit("\"\(short(name))\"", name, step) { try Find.thing(name, in: $0, inside: $1) }
+    }
+    func mayUse(_ h: Find.Hit, _ tree: Seen) throws {
         let dialog = h.target.dialog ?? (tree.facts.isDialog ? tree : nil)
         if Rules.answersPermission(h.target.names) || dialog?.asksPermission == true || tree.asksPermission { throw Stop(why: Self.permission) }
     }
-    /// The middle of it, when it can be seen and nothing lies over it.
+    /// The middle of it, when the app says that just this lies there.
+    func sight(of seen: Seen, in app: Program) -> CGPoint? {
+        guard let box = seen.node.frame() else { return nil }
+        let middle = CGPoint(x: box.midX, y: box.midY)
+        var at = app.at(middle)
+        for _ in 0..<12 { guard let now = at else { return nil }; if now.isSame(seen.node) || seen.all.contains(where: { $0.node.isSame(now) }) { return middle }; at = now.parent() }
+        return nil
+    }
+    /// The same, scrolled into sight and with a moment to come.
     func place(of seen: Seen) throws -> CGPoint {
         seen.node.reveal()
-        var middle = CGPoint.zero
-        let isThere = try until(most: 1) {
-            guard let box = seen.node.frame() else { return false }
-            middle = CGPoint(x: box.midX, y: box.midY)
-            var at = self.app.at(middle)
-            for _ in 0..<12 { guard let now = at else { return false }; if now.isSame(seen.node) || seen.all.contains(where: { $0.node.isSame(now) }) { return true }; at = now.parent() }
-            return false
-        }
-        guard isThere else { throw Stop(why: "\"\(short(seen.names.first ?? seen.line))\" cannot be seen, or something lies over it. Scroll to it first") }
+        var middle: CGPoint?
+        _ = try until(most: 1) { middle = self.sight(of: seen, in: self.app); return middle != nil }
+        guard let middle else { throw Stop(why: "\"\(short(seen.names.first ?? seen.line))\" cannot be seen, or something lies over it. Scroll to it first") }
         return middle
     }
 }

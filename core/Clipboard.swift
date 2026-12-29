@@ -2,9 +2,9 @@ import Foundation
 
 /// Files into a field, and what was copied. What the user had copied comes back afterwards.
 extension Act {
-    func file(_ path: String, _ field: String, _ step: Job.Step) throws {
+    func file(_ path: String, _ name: String, _ step: Job.Step) throws {
         guard mac.isFile(path) else { throw Stop(why: "there is no file \(short(path, 200))") }
-        let (h, tree) = try hit("a field \"\(short(field))\"", step) { try Find.field(field, in: $0, inside: step.inside) }
+        let (h, tree) = try field(name, step)
         let facts = h.target.facts, node = h.target.node
         if Rules.isSecret(facts) || Rules.isTerminal(app, facts) { throw Stop(why: "no file goes to \(short(h.target.line))") }
         if tree.asksPermission { throw Stop(why: "the window asks for a permission. Only the user answers that") }

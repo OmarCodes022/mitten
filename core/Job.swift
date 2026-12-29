@@ -4,12 +4,13 @@ import Foundation
 /// One call of the tool, read strictly: what is not understood is an error, not a guess.
 struct Job {
     enum Move: Equatable {
-        case menu([String]), press(String, How?, Int), pressAt(CGPoint, How, Int), set(String, to: String), type(String, into: String), key(Chord, Int), right(String), scroll(Way, Int), drag(String, to: String), wait(String, gone: Bool, Double), window(Spot), file(String, into: String), draw([CGPoint]), collect(String), icon(String), fill(String, Double)
+        case menu([String]), press(String, How?, Int), pressAt(CGPoint, How, Int), set(String, to: String), type(String, into: String), key(Chord, Int), right(String), scroll(Way, Int), drag(String, to: String, of: String?), wait(String, gone: Bool, Double), window(Spot), file(String, into: String), draw([CGPoint]), collect(String), icon(String), fill(String, Double)
         indirect case branch(String, then: [Step], otherwise: [Step])
     }
     enum Over: String { case replace, add }
     struct Step: Equatable {
         var move: Move, effect: Effect?, when: String?, inside: String?, over: Over?, app: String?, extra: String?
+        var goesElsewhere: Bool { if case .drag(_, _, .some) = move { return effect == .send }; return false }
         var words: String {
             switch move {
             case .fill(let name, _): return "fill \"\(short(name))\""
@@ -28,13 +29,14 @@ struct Job {
             case .branch(let text, _, _): return "if \"\(short(text))\""
             case .right(let name): return "right_press \"\(short(name))\""
             case .scroll(let way, _): return "scroll \(way.rawValue)"
-            case .drag(let name, let to): return "drag \"\(short(name))\" to \"\(short(to))\""
+            case .drag(let name, let to, let other): return "drag \"\(short(name))\" to \"\(short(to))\"\(other.map { " of \(short($0))" } ?? "")"
             }
         }
     }
     var app: String?, steps: [Step], done: String?, view = View(), behind = false  // without an app it is about the whole screen
 
     var beginsWithIcon: Bool { if case .icon? = steps.first?.move { true } else { false } }
+    var types: Bool { steps.contains { switch $0.move { case .type, .key: $0.app == nil; default: false } } && !steps.contains { $0.app != nil } }
     var isOnlyIcon: Bool { steps.count == 1 && beginsWithIcon && view == View() && done == nil }
 
     init(_ input: [String: Any]) throws {
@@ -77,13 +79,13 @@ struct Job {
     }
 
     private static func step(_ s: [String: Any]) throws -> Step {
-        try only(["menu", "press", "type", "into", "key", "in", "when", "effect", "over", "right_press", "scroll", "times", "drag", "to", "press_at", "how", "set", "wait", "gone", "seconds", "window", "file", "draw", "collect", "app", "icon", "action", "fill"], s, "a step")
+        try only(["menu", "press", "type", "into", "key", "in", "when", "effect", "over", "right_press", "scroll", "times", "drag", "to", "to_app", "press_at", "how", "set", "wait", "gone", "seconds", "window", "file", "draw", "collect", "app", "icon", "action", "fill"], s, "a step")
         let moves = ["menu", "press", "press_at", "right_press", "set", "type", "key", "scroll", "drag", "wait", "gone", "window", "file", "draw", "collect", "icon", "fill"]
         guard moves.filter({ s[$0] != nil }).count == 1 else { throw Stop(why: "needs exactly one of \(moves.joined(separator: ", "))") }
         let how = try choice("how", s, How.init)
         guard let times = (s["times"] ?? 1) as? Int, (1...20).contains(times) else { throw Stop(why: "times is a number from 1 to 20") }
         guard let seconds = ((s["seconds"] ?? (s["gone"] == nil && s["fill"] == nil ? 10 : 60)) as? NSNumber)?.doubleValue, (1...600).contains(seconds) else { throw Stop(why: "seconds is a number from 1 to 600") }
-        if s["seconds"] != nil, s["wait"] == nil, s["gone"] == nil, s["fill"] == nil { throw Stop(why: "seconds belongs to wait, gone and fill") }
+        if s["seconds"] != nil, s["wait"] == nil, s["gone"] == nil, s["fill"] == nil, s["key"] == nil { throw Stop(why: "seconds belongs to wait, gone, fill and key") }
         let move: Move
         if let path = s["menu"] {
             guard let path = path as? [String], path.count >= 2, path.allSatisfy({ !$0.isEmpty }) else { throw Stop(why: "menu is a list, like [\"File\", \"New\"]") }
@@ -113,7 +115,7 @@ struct Job {
         } else if let name = try text("right_press", s) { move = .right(name)
         } else if let name = try text("drag", s) {
             guard let to = try text("to", s) else { throw Stop(why: "drag needs to: the name of the place where it goes") }
-            move = .drag(name, to: to)
+            move = .drag(name, to: to, of: try text("to_app", s))
         } else if s["scroll"] != nil {
             guard let way = (s["scroll"] as? String).flatMap(Way.init) else { throw Stop(why: "scroll is one of \(Way.allCases.map(\.rawValue).joined(separator: ", "))") }
             move = .scroll(way, times)
@@ -126,13 +128,15 @@ struct Job {
             }
             move = .type(new, into: field)
         } else {
-            guard let key = (s["key"] as? String).flatMap({ Chord($0) }) else { throw Stop(why: "key is \(Chord.help)") }
+            guard var key = (s["key"] as? String).flatMap({ Chord($0) }) else { throw Stop(why: "key is \(Chord.help)") }
+            if s["seconds"] != nil { guard seconds <= 10 else { throw Stop(why: "a key is held for 10 seconds at most") }; key.seconds = seconds }
             move = .key(key, times)
         }
         if s["into"] != nil, s["type"] == nil, s["file"] == nil { throw Stop(why: "into belongs to type and file") }
         if s["over"] != nil, s["type"] == nil { throw Stop(why: "over belongs to type") }
         if s["times"] != nil, s["scroll"] == nil, s["key"] == nil, how != .hold { throw Stop(why: "times belongs to scroll, key, and how: hold") }
         if how != nil, s["press"] == nil, s["press_at"] == nil { throw Stop(why: "how belongs to press and press_at") }
+        if s["to_app"] != nil, s["drag"] == nil { throw Stop(why: "to_app belongs to drag") }
         if s["to"] != nil, s["drag"] == nil, s["set"] == nil { throw Stop(why: "to belongs to drag and set") }
         let extra = try text("action", s)
         if extra != nil, s["press"] == nil || how != nil { throw Stop(why: "action belongs to press, without how") }
