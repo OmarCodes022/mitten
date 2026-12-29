@@ -129,10 +129,10 @@ final class RealProgram: Program {
         var held = chord.held.reduce(into: CGEventFlags()) { $0.insert(Self.flags[$1]!) }
         if let code = Self.codes[chord.key] {
             if ["up", "down", "left", "right"].contains(chord.key) { held.formUnion([.maskNumericPad, .maskSecondaryFn]) }
-            return post(code, nil, held)
+            return post(code, nil, held, chord.seconds)
         }
         guard let (code, needsShift) = Layout.key(for: chord.key) else { return post(0, Array(chord.key.utf16), held) }
-        post(code, nil, needsShift ? held.union(.maskShift) : held)
+        post(code, nil, needsShift ? held.union(.maskShift) : held, chord.seconds)
     }
     func type(_ text: String) { post(0, Array(text.utf16)) }
     func softReturn() { post(36, nil, .maskShift) }
@@ -202,21 +202,23 @@ final class RealProgram: Program {
             mouse(.leftMouseUp, line[line.count - 1], .left)
         }
     }
-    func drag(_ from: CGPoint, _ to: CGPoint) {
+    func drag(_ from: CGPoint, _ to: CGPoint, slowly: Bool) {
         borrow { mouse in
             mouse(.mouseMoved, from, .left); mouse(.leftMouseDown, from, .left)
             Thread.sleep(forTimeInterval: 0.12)
-            for n in 1...16 { let part = Double(n) / 16; mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part), .left) }
+            for n in 1...16 { let part = Double(n) / 16; mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part), .left); if slowly { Thread.sleep(forTimeInterval: 0.02) } }
+            if slowly { for n in 0..<6 { mouse(.leftMouseDragged, CGPoint(x: to.x + Double(n % 2), y: to.y), .left); Thread.sleep(forTimeInterval: 0.08) } }
             Thread.sleep(forTimeInterval: 0.15)
             mouse(.leftMouseUp, to, .left)
         }
     }
-    private func post(_ code: CGKeyCode, _ text: [UniChar]?, _ flags: CGEventFlags = []) {
+    private func post(_ code: CGKeyCode, _ text: [UniChar]?, _ flags: CGEventFlags = [], _ seconds: Double = 0) {
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: keys, virtualKey: code, keyDown: down) else { return }
             event.flags = flags
             if let text { event.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text) }
             event.postToPid(app.processIdentifier)
+            if down, seconds > 0 { Thread.sleep(forTimeInterval: seconds) }
         }
     }
 }

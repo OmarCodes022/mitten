@@ -48,7 +48,7 @@ protocol Program: AnyObject {
     func letGo()                  // the mouse goes back, when hover has left it somewhere
     func draw(_ line: [CGPoint])
     func scroll(_ way: Way, _ place: CGPoint, _ far: Double)  // in points
-    func drag(_ from: CGPoint, _ to: CGPoint)     // with the mouse of the user, which goes back afterwards
+    func drag(_ from: CGPoint, _ to: CGPoint, slowly: Bool)  // slowly: another app has to notice what comes. With the mouse of the user, which goes back afterwards
 }
 
 protocol Node: AnyObject {
@@ -114,6 +114,6 @@ struct Facts: Equatable {
 
 /// Why it stopped, in words for the model.
 struct Stop: Error {
-    var why: String, near: [String] = []
+    var why: String, near: [String] = [], hits: [Find.Hit] = []
     static let busy = "the app does not answer"
 }
