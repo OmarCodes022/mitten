@@ -17,6 +17,15 @@ An MCP server with one tool. Claude, or another MCP client, uses your apps<br>by
 
 <sub>Drawn, with invented apps.</sub>
 
+<br>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/playground-still.webp">
+  <img src="docs/images/playground.webp" width="800" alt="A real recording. In one call, Mitten uses twelve kinds of controls on a page: it presses, drags, sets a slider, a date and a color, scrolls and types. The page ticks each one off, 12 of 12 after 12.1 seconds.">
+</picture>
+
+<sub>Real, and in real time: one call, twelve kinds of controls. The page checks each one itself.</sub>
+
 </div>
 
 ## Why it is different
