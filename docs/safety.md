@@ -18,7 +18,7 @@ These locks are in the program, not in a request to the model. No option opens t
 
 | Only you | Because |
 |---|---|
-| Windows that ask for a permission, in any app | A program must not be able to give itself more than it was given |
+| Windows that ask for a permission with a button like "Allow", in any app | A program must not be able to give itself more than it was given |
 | System Settings, and parts of macOS without a place in the Dock, except what the menu bar opens | They decide what programs may do. Pages that give nobody more access are free, like Wi-Fi, Bluetooth, Sound and Displays |
 | In Claude's own apps, how much Claude may do without asking | A model should not raise that by itself. All else in them is free, except while they ask for a permission |
 | A terminal, while a program in it asks for a permission or a password | Any key could be the answer |
