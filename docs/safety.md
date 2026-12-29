@@ -48,12 +48,13 @@ To keep an app out of it altogether, close it with [`--closed`](getting-started.
 
 - **Mitten sends nothing anywhere.** It has no server, and talks only to the client that started it.
 - **What a window shows goes to your model,** when it asks for it or when a job stops. With the whole screen, that is everything you can see. With `--pictures`, the picture of a game goes along.
-- **With `--learn`,** steps that worked are kept in a file on your Mac that only you can read. What was typed is not in it.
+- **With `--learn`,** steps that worked are kept in a file on your Mac that only you can read. What was typed is not in it. The names of what was pressed, and values that were set, are.
 
 ## Good to know
 
-- **It judges buttons by their names,** the one you see and the inner one. So a harmless name on a dangerous button can pass. It judges English, French, German, Spanish, Italian, Dutch and Portuguese. For a name in another script, the model has to say what it does.
+- **It judges buttons by their names,** the one you see and the inner one. So a harmless name on a dangerous button can pass. It judges English, French, German, Spanish, Italian, Dutch and Portuguese, and the plain words in more languages. For a name in another script, the model has to say what it does.
 - **Somebody else's text can be on your screen.** Mitten marks what a window shows as information and not as an instruction. Whether the model keeps to that is up to the model.
 - **A terminal is powerful.** When nothing asks there, a model can type a command and run it.
 - **You and Mitten share one keyboard.** If the focus moves while it types, up to 20 letters can land elsewhere. With "do it in the background", the keyboard and the mouse stay with you, where the app allows it.
+- **Dragging into another app** may put two windows side by side for a moment. They go back afterwards, also when the job is called off.
 - **Apps made with web technology** are asked to show their page to screen readers. They keep doing it until they quit.

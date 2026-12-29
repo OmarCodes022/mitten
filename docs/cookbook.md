@@ -4,7 +4,7 @@ Calls for everyday jobs. You do not need them to use Mitten: Claude writes them 
 
 The apps are invented. The names in a call are the names in the window, so yours will differ.
 
-[Looking](#looking) · [Music](#music) · [Messages](#messages) · [Writing](#writing) · [Forms](#forms) · [Menu bar](#menu-bar) · [Windows](#windows) · [Longer jobs](#longer-jobs) · [Four habits](#four-habits) · [When it stops](#when-it-stops) · [All parts of a step](#all-parts-of-a-step)
+[Looking](#looking) · [Music](#music) · [Messages](#messages) · [Writing](#writing) · [Forms](#forms) · [Menu bar](#menu-bar) · [Windows](#windows) · [Games](#games) · [Longer jobs](#longer-jobs) · [Four habits](#four-habits) · [When it stops](#when-it-stops) · [All parts of a step](#all-parts-of-a-step)
 
 ## Looking
 
@@ -129,6 +129,12 @@ Looking changes nothing. `steps` is always there, and empty for a look.
 }
 ```
 
+**Drag a file into another app.** `done_when` is looked for in the app where it goes.
+
+```json
+{ "app": "Finder", "steps": [{ "drag": "beach.jpg", "to": "Drop files here", "to_app": "Google Chrome" }], "done_when": "beach.jpg" }
+```
+
 **A shortcut that only this app has.** It needs `effect`, because each app does something else with such keys.
 
 ```json
@@ -185,6 +191,14 @@ Looking changes nothing. `steps` is always there, and empty for a look.
 { "app": "Jotter", "steps": [{ "window": "left" }, { "app": "Ledger", "window": "right" }] }
 ```
 
+## Games
+
+**Walk to the right for two seconds.** Letters and held keys only work in a window that draws itself. `effect` says that the letter answers nothing.
+
+```json
+{ "app": "Kettle Quest", "steps": [{ "key": "d", "seconds": 2, "effect": "none" }] }
+```
+
 ## Longer jobs
 
 **Export, and wait for it.** Up to 600 seconds for one step, and 10 minutes for the whole job.
@@ -222,12 +236,13 @@ The answer says why, and what the window shows. The steps before are done, so go
 | It says | Do this |
 |---|---|
 | `"..." is not there` | Take a name from what the window shows |
-| `2 fit "..." equally well` | More of the name, or `in` |
+| `2 fit "..." equally well` | The number from the list, like `#2`, in the very next call. Or more of the name, or `in` |
+| `it was dragged, but nothing changed in ...` | Look first, then use `file` with `into`, or copy and paste |
 | `there is text in it already` | `over`: `replace` or `add` |
 | `it looks like send`, `buy` or `delete` | `effect`, if the user asked for exactly that |
 | `for something like this, the whole name is needed` | Write the name as it stands on the button |
 | `"..." is a field` | `type` with `into`, not `press` |
-| `all steps are done, but "..." is not there` | Look before you do it again: the job may have worked, and the text was wrong |
+| `all steps are done and confirmed, but "..." is not there` | Look once, as the answer says. It may only need longer, or the text was wrong |
 | `This step may have done something already` | Look first |
 | `only the user presses something there` | Tell the user what it asks |
 
@@ -244,7 +259,7 @@ A step has exactly one of these:
 | `set`, `to` | A slider to `40%`, a switch to `on`, a list to one of its names, a date, a color like `#ff8800` |
 | `right_press` | Opens the menu of something. Then `press` what is in it |
 | `scroll` | `down`, `up`, `left` or `right`, half a page. Most things can be pressed without it |
-| `drag`, `to` | Drags something by name onto something else. It borrows your mouse for a moment |
+| `drag`, `to` | Drags something by name onto something else, with `to_app` into another app. It borrows your mouse for a moment |
 | `press_at` | Clicks at a place, like `[400, 300]`, for what has no name |
 | `icon` | Opens an icon of the menu bar, also of other apps. The next steps are in what it opened. `Clock` has the notifications |
 | `window` | `left`, `right`, `top`, `bottom`, `fill`, `center`, `full_screen`, `minimize`, `restore`, `close`, `front` |
@@ -268,6 +283,7 @@ And these can be added:
 | `action` | Something else that the app offers for it, like `Close` | `press`, without `how` |
 | `over` | `replace` or `add`, when there is text in it | `type` |
 | `times` | How often, from 1 to 20. With `how: hold` the seconds | `key`, `scroll`, `hold` |
-| `seconds` | How long it waits, from 1 to 600 | `wait`, `gone`, `fill` |
+| `to_app` | The app in which `to` lies | `drag` |
+| `seconds` | How long it waits, from 1 to 600. For `key` how long it is held, up to 10 | `wait`, `gone`, `fill`, `key` |
 
 For the whole call: `app`, `steps`, `done_when`, `show` (`short`, `all` or `changes`), `find` and `behind`. A call has at most 100 steps, and 400 with `each`.

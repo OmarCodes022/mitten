@@ -1,6 +1,6 @@
 # How Mitten behaves
 
-Everything it does, waits for and refuses, for version 2.0. If the program does something else, that is a mistake: either here or there.
+Everything it does, waits for and refuses, for version 2.1. If the program does something else, that is a mistake: either here or there.
 This is the reference. For calls to copy, see the [cookbook](cookbook.md). For what is safe, see [here](safety.md).
 
 [Finding](#finding) · [Pressing](#pressing) · [Typing](#typing) · [Keys](#keys) · [Mouse](#mouse) · [Values](#values) · [Menu bar and notifications](#menu-bar-and-notifications) · [Passwords](#passwords) · [Behind other apps](#behind-other-apps) · [What it learns](#what-it-learns) · [Windows and files](#windows-and-files) · [Longer jobs](#longer-jobs) · [Seeing](#seeing) · [Proof](#proof) · [What only the user presses](#what-only-the-user-presses) · [What needs a word](#what-needs-a-word) · [Times and sizes](#times-and-sizes) · [Why it is built like this](#why-it-is-built-like-this)
@@ -18,14 +18,19 @@ This is the reference. For calls to copy, see the [cookbook](cookbook.md). For w
 | Situation | What happens |
 |---|---|
 | The name is not there yet | It looks again for up to 4 seconds |
-| Two things have the same name | Stop, with both of them named. `in` or more of the name helps |
+| Two things have the same name | Stop, with up to 20 of them named. `in` or more of the name helps. When each can be told again, they get numbers like `#2`, and the very next call can use that as the name |
+| A number | Counts only in the call right after. The same thing with the same words around it is used, or nothing. What may send, buy, delete or allow gets no number. Anywhere else, "#123" only fits a name in which "#123" is written, not "123". After typing into "#2", leave `in` out for the key |
+| Several places are called like `in` | The one that has the thing is meant. For what sends, buys or deletes, that is not enough |
+| `in` as an answer has printed it, like `link "Liked Music..."` | Is understood |
+| It is not in the place that `in` names | Stop, and the answer says where it is |
+| A file in Finder | Is found by its whole name, as it is written there. `press` clicks it with the mouse |
 | The same thing is listed several times, as Chrome does with its tabs | It counts once, when the place is the same too |
 | A link lies around a button of the same name | The inner one is meant |
 | Part of the name | Is enough, by whole words. The exact name wins. For what sends, buys, deletes or is unclear, the whole name is needed |
 | A field without a name | Its hint is its name, like "Search songs". Otherwise the text that stands in it |
 | A sheet lies over the window | Only the sheet counts |
 | An open menu | Is looked through before the window |
-| The app does not answer | It asks again up to three times |
+| The app does not answer | It asks again up to five times, the first two times after less than a second |
 | The app is on another desktop or in full screen | It comes to the front, then it is read |
 | More than 8,000 parts in a window | Stop, because a name could not be sure to be there only once |
 
@@ -55,14 +60,16 @@ This is the reference. For calls to copy, see the [cookbook](cookbook.md). For w
 ## Keys
 
 Any key, alone or with `cmd`, `shift`, `option` and `control`: `return`, `escape`, `tab`, `space`, `delete`, `forward_delete`, the arrows, `home`, `end`, `page_up`, `page_down`, `f1` to `f20`,
-and letters, digits and signs together with `cmd`, `option` or `control`. `shift` can be added, but is not enough alone. It is written like `cmd+shift+s`, and works on every keyboard layout. `times` repeats it.
+and letters, digits and signs together with `cmd`, `option` or `control`. `shift` can be added, but is not enough alone, except in a game. It is written like `cmd+shift+s`, and works on every keyboard layout. `times` repeats it.
 
 | Key | Where it goes |
 |---|---|
 | Plain, after a `type` step or with `in` | To that field, once it has the focus |
 | All others | To the app, as it stands. Never to another app, so `cmd+tab` and `cmd+space` do nothing |
 
-- `return` in a search needs nothing. Afterwards, everything is about the **new** page: `when`, `wait`, `if`, `done_when` and the next thing that is used. The text has to be at a place where it was not before, or nothing changes for 2 seconds. A button that was there before counts as new when other texts stand around it.
+- `return` in a search needs nothing. Afterwards, everything is about the **new** page: `when`, `wait`, `if`, `done_when` and the next thing that is used. The text has to be at a place where it was not before, or nothing changes for 2 seconds. A button that was there before counts as new when other texts have taken the place of the old ones around it. When a page shows its new heading and keeps the old list for a longer time, the old button can still be meant: use a `done_when` that only the new page has.
+- The same search again waits for nothing when its page is open already.
+- A letter or digit alone, and a key that is held with `seconds` (up to 10), only go to a window that draws itself, like a game. Everywhere else that is a stop. Shortcuts are not held, and `delete`, `return` and `space` need `effect` there. When nobody can see a picture of the window, a letter needs `effect` too.
 - `return` in any other field needs `effect`. In a message field it counts as sending.
 - When a window has a main button, `return` is judged like pressing that button.
 - Shortcuts that are the same in all apps go through: copy, paste, undo, find, new, save, close, tabs and the like. All others need `effect`, because each app does something else with them.
@@ -82,7 +89,8 @@ The mouse of the user goes there for a moment, and back.
 
 - `right_press` first asks the app for its menu, and only uses the mouse if that does not open one.
 - `scroll` moves about half a page for each of `times`, in the largest part that scrolls or in the one named with `in`. If nothing moves, it stops and says so.
-- `drag` is judged by the place it goes to.
+- `drag` is judged by the place it goes to. With `to_app`, that place is in another app that runs. When one window lies over the other, both stand side by side for that moment and go back. The rules of the other app count too, and with `effect: send`, `when` is the open chat there. A window in full screen is a stop.
+- After a drag into another app, something new has to stand there within 3 seconds, and the answer says what. That can also be a clock, so give a `done_when`: it is looked for in the other app.
 - `press` with `how` clicks with the mouse: `click`, `double`, `triple`, `right`, `hold` (`times` is seconds), or with `cmd`, `shift` or `option` held down. `hover` leaves the mouse there until the job is over.
 - `press_at` does the same at a place. The app is asked first what lies there, and that is judged like a press. A place without a name needs `effect`. Right before the click it is asked once more.
 - Groups on web pages that can be pressed are judged like buttons.
@@ -131,10 +139,10 @@ A whole text is put into the field at once, and read again. All that needs the f
 
 Only when it was started with `--learn` and a file.
 
-- After a job with 2 to 12 steps that worked, a fingerprint of it is kept. When the same job works a second time, its steps are kept too, with `$text` instead of what was typed.
+- After a job with up to 12 steps that worked, a fingerprint of it is kept. A single step counts when it has `in` and a `done_when`. A job without `done_when` that ends with `wait` is not kept. When the same job works a second time, its steps are kept too, with `$text` instead of what was typed.
 - A look at the app then tells the three that worked most often.
 - A job that fails twice in a row is forgotten. At most 6 for each app, and 60 in all.
-- Never kept: jobs that send, buy or delete, write into a message field, use a file or a place, or come from `each` or `if`.
+- Never kept: jobs that send, buy or delete, write into a message field, use a file, a place or a number like `#2`, or come from `each` or `if`.
 - It is written after the job and before the answer, as one small file. Only the user can read it.
 
 ## Windows and files
@@ -165,7 +173,7 @@ in front, 45 for each other. A window that is covered by others is named, but no
 **The page and the selection:** the address of an open page, and the text that is selected, up to 300 letters, or 4,000 with `show: all`. Never from a field for a secret.
 
 **More, when it is asked for:** `show: all` tells whole texts and every line from the top to the bottom, tables with their columns. `show: changes` tells only what is new or gone since the last look at this app.
-`find` tells only where something stands, with its place. All three also work after steps, which saves a call.
+`find` tells only where something stands, with its place. All three also work after steps, which saves a call. After steps, `find` looks again for up to 1.5 seconds.
 
 **Other desktops:** apps that only have windows there, or minimized ones, are named.
 
@@ -182,6 +190,7 @@ What a window shows is marked as information and never as an instruction, becaus
 
 `done_when` is a text that is only there when the job has worked.
 
+- When a job goes on in another app, the text has to be in the app where it ends.
 - If it was there before the job, the answer says so, and nobody waits for it. Each step has been confirmed by itself.
 - A page that has just begun something may be deaf for seconds. So a button that turns into the text, like "Play" into "Pause", is asked by itself, little and often.
 - Text in a field does not count, because it may just have been typed. Two exceptions: a job that ends with typing, where the text in the field is what was asked for, and what a command has answered in a terminal.
@@ -199,7 +208,7 @@ These can be read, but nothing is pressed, typed or clicked there.
 | Claude's own apps, while they ask for a permission or do not tell what they show, and always how much Claude may do without asking | By the names of these modes in English, French and German, everything else in the same menu, and the key `shift+tab` |
 | Apps closed with `--closed` | By their id |
 | The window of the password app | It is not read either |
-| A terminal in which a program asks for a permission or a password | By the last 700 letters. This counts for every kind of step |
+| A terminal in which a program asks for a permission or a password | By the last 700 letters, and some questions only by the last line. This counts for every kind of step |
 | A terminal that cannot be read, while a program runs in it | macOS tells which programs run there. A shell that waits asks for nothing, so then it is free |
 | Fields for passwords, cards, codes, IBAN and keys | By their kind or name. What stands in them is not told, hidden or not |
 
@@ -217,7 +226,9 @@ The model says in the call what a step does. **The user is not asked.**
 | Something that may be hard to undo, like confirm, share, install, sign out | Any `effect`, also `none` |
 | A button without a name, or in a script it cannot judge | Any `effect` |
 
-Judged by the name, by the inner name in the app, and for "OK" by the text around it. In English, French, German, Spanish, Italian, Dutch and Portuguese.
+Judged by the name, by the inner name in the app, and for "OK", "Yes" or "Continue" by a question next to it, like "Delete 3 files?". A menu item counts like the menu it lies in, and a button that is only a price counts as buying. In English, French, German, Spanish, Italian, Dutch and Portuguese, and the plain words for it in more languages.
+
+"New Post", "Order history", "Purchase history", and "Post" with history, guidelines, insights or analytics only open something, so they need no word. Only the exact names count.
 
 ## Times and sizes
 
@@ -225,10 +236,12 @@ Judged by the name, by the inner name in the app, and for "OK" by the text aroun
 |---|---|
 | Waits for something to appear | 4 s, but at least three looks, because a busy app may need seconds for one |
 | Waits for a new page after a search | 8 s |
+| Waits for `done_when` after the last step | 8 s. It returns as soon as the text is there |
 | Waits for a copy to arrive | 1.5 s, then it stops instead of putting in something old |
-| Waits for the app to come to the front | 3 s. One that was just opened gets up to 15 s to start, 15 s for its window, and 15 s to come to the front |
+| Waits for the app to come to the front | 6 s. One that was just opened gets up to 15 s to start, 15 s for its window, 10 s for its menu bar, and 18 s to come to the front |
+| Holds a key | up to 10 s |
 | Waits for the focus | 0.7 s, then a click on the field, then 1.5 s |
-| Waits for one answer of an app | 1.5 s, 0.4 s for the whole screen, and 0.15 to 0.3 s in the first seconds of waiting for the proof |
+| Waits for one answer of an app | 0.6 s, then 0.8 s, then 1.5 s, 0.4 s for the whole screen, and 0.15 to 0.3 s in the first seconds of waiting for the proof. An app that needed the longer time gets it at once for the next minute |
 | Waits for what an icon opens | 1.5 s |
 | Looks again every | 0.12 s. `wait` and `gone`: 0.2 s, after 5 seconds once in a second |
 | A job | 10 minutes and 100 steps, 400 with `each` |
