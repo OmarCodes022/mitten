@@ -31,7 +31,7 @@ One JSON object in each line. No client library is needed:
 ```
 
 - It knows `initialize`, `ping`, `tools/list` and `tools/call`.
-- Calls run one after the other. A cancelled one ends before its next step or its next piece of text, and gets no answer.
+- Calls run one after the other. A cancelled one ends before its next step or its next piece of text, and gets no answer. When it could not bring back a text that it was replacing, the next answer has that text.
 - It ends when its input ends.
 
 The [cookbook](cookbook.md) has the calls.

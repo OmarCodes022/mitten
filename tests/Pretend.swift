@@ -60,14 +60,15 @@ final class FakeApp: Program {
     func drag(_ from: CGPoint, _ to: CGPoint, slowly: Bool) { drags.append((from, to)); slow = slowly; onDrag?() }
     var onDrag: (() -> Void)?, takes = true
     var slow = false
-    func softReturn() { if sendsOnBreak { focus?.facts.value = "" } else { focus?.put("\n") } }
+    var onSoft: (() -> Void)?
+    func softReturn() { if let onSoft { return onSoft() }; if sendsOnBreak { focus?.facts.value = "" } else { focus?.put("\n") } }
     init(_ id: String, _ name: String, _ wins: FakeNode...) { self.id = id; self.name = name; self.wins = wins; wins.forEach { $0.adopt(self, nil) } }
     func windows() -> [Node] { hidden ? [] : wins }
     func menuBar() -> Node? { bar }
     func focused() -> Node? { focus }
     func isFront() -> Bool { inFront }
     func bringToFront() { fronted += 1; if comes { inFront = true; hidden = false } }
-    func key(_ key: Chord) { keys.append(key); onKey?() }
+    func key(_ key: Chord) { keys.append(key); if let onKey { onKey() } else if key == Chord("delete"), let f = focus, f.facts.isField, f.range.length > 0 { f.put("") } }  // over a selection, as a field does
     /// As on a Mac: the keys go to whatever has the focus.
     func type(_ text: String) {
         typed.append((focus, text))
@@ -106,8 +107,10 @@ final class FakeNode: Node {
     func extras() -> [String] { offers }
     func perform(_ x: String) -> Bool { done.append(x); return true }
     func focus() { if takesFocus { app?.focus = self } }
+    var marks: ((Bool) -> Bool)?, breaks = 0  // a draft of paragraphs. That many of its letters are no places, so numbers do not fit
+    func mark(end: Bool) -> Bool? { marks.map { m in let all = facts.text.utf16.count; range = NSRange(location: end ? all : 0, length: end ? 0 : all); return m(end) } }
     var onSelect: (() -> Bool)?  // whether it says already that it is selected
-    func select(_ r: NSRange) -> Bool { if takesSelect { range = r }; return takesSelect && onSelect?() ?? true }
+    func select(_ r: NSRange) -> Bool { if breaks > 0 { return false }; if takesSelect { range = r }; return takesSelect && onSelect?() ?? true }
     func insert(_ text: String) -> Bool { if takesInsert { put(text) }; return takesInsert }
     var takesWrite = true, count: Int?
     func letters() -> Int { count ?? facts.text.count }

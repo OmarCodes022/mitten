@@ -64,6 +64,9 @@ protocol Node: AnyObject {
     func reveal()                 // scrolls it into sight, where the app can do that
     func focus()
     func select(_ range: NSRange) -> Bool  // true when it reads back as asked
+    /// Selects all of a draft on a web page, or goes to its end, and looks whether it did. Its text has breaks between paragraphs and signs for
+    /// pictures that do not count as places there, so no number can say where that is in Chrome. nil: a number can.
+    func mark(end: Bool) -> Bool?
     func insert(_ text: String) -> Bool    // over the selection, without the keyboard
     func write(_ text: String) -> Bool     // instead of all that stands in it, also on a web page behind other apps
     func defaultButton() -> Node?          // of a window

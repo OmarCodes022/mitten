@@ -110,6 +110,22 @@ final class RealNode: Node {
         guard let back = it.get(kAXSelectedTextRangeAttribute), CFGetTypeID(back) == AXValueGetTypeID(), AXValueGetValue(back as! AXValue, .cfRange, &now) else { return false }
         return now.location == new.location && now.length == new.length
     }
+    func mark(end: Bool) -> Bool? {
+        func ask(_ name: String, _ about: AnyObject) -> AnyObject? { var out: AnyObject?; return AXUIElementCopyParameterizedAttributeValue(it, name as CFString, about, &out) == .success ? out : nil }
+        func text(_ a: AXTextMarker, _ b: AXTextMarker) -> String? { ask("AXStringForTextMarkerRange", AXTextMarkerRangeCreate(nil, a, b)) as? String }
+        func ends(_ any: AnyObject?) -> (AXTextMarker, AXTextMarker)? { any.flatMap { CFGetTypeID($0) == AXTextMarkerRangeGetTypeID() ? (AXTextMarkerRangeCopyStartMarker($0 as! AXTextMarkerRange), AXTextMarkerRangeCopyEndMarker($0 as! AXTextMarkerRange)) : nil } }
+        let selected = "AXSelectedTextMarkerRange"
+        // Only Chrome and what is made with it. In the web view of macOS the numbers are right, and its marks are not.
+        guard it.get("ChromeAXNodeId") != nil, canSet(selected), let (first, last) = ends(ask("AXTextMarkerRangeForUIElement", it)), let all = text(first, last) else { return nil }
+        // A plain box whose text ends with a break has marks behind its end, which nothing can select. There the numbers are right.
+        let value = it.get(kAXValueAttribute) as? String ?? ""
+        if value.hasSuffix("\n"), all == value + "\n" { return nil }
+        // Of a plain box, only the first 10,000 letters are told. Then nobody could see what comes behind them, or bring it back.
+        if value.utf16.count < all.utf16.count { return false }
+        AXUIElementSetAttributeValue(it, selected as CFString, AXTextMarkerRangeCreate(nil, end ? last : first, last))
+        guard let (from, to) = ends(it.get(selected)) else { return false }
+        return text(first, from) == (end ? all : "") && text(from, to) == (end ? "" : all) && text(to, last) == ""
+    }
     func write(_ text: String) -> Bool { canSet(kAXValueAttribute) && AXUIElementSetAttributeValue(it, kAXValueAttribute as CFString, text as CFString) == .success }
     func insert(_ text: String) -> Bool {
         canSet(kAXSelectedTextAttribute) && AXUIElementSetAttributeValue(it, kAXSelectedTextAttribute as CFString, text as CFString) != .attributeUnsupported

@@ -296,5 +296,5 @@ do {
     let r = ask(#"{"id":3,"method":"tools/call","params":{"name":"act","arguments":{"app":"Music","steps":[{"menu":["Playback","Play"]}]}}}"#)["result"] as? [String: Any]; check("a call", r?["isError"] as? Bool == false && app.bar!.kids[1].kids[0].kids[0].pressed == 1)
     check("not JSON", ask("hello")["error"] != nil); check("another tool", ask(#"{"id":4,"method":"tools/call","params":{"name":"click"}}"#)["error"] != nil)
 }
-hostTests(); numberTests(); lastTests(); redTests(); handTests(); lookTests(); waitTests(); windowTests(); jobTests(); reviewTests(); iconTests(); openTests(); gameTests(); dateTests(); behindTests(); recipeTests(); passwordTests(); secondLookTests()
+hostTests(); numberTests(); lastTests(); redTests(); draftTests(); handTests(); lookTests(); waitTests(); windowTests(); jobTests(); reviewTests(); iconTests(); openTests(); gameTests(); dateTests(); behindTests(); recipeTests(); passwordTests(); secondLookTests()
 print("\(good) ok, \(bad) failed"); exit(bad == 0 ? 0 : 1)

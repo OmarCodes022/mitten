@@ -19,6 +19,7 @@ final class Act {
     private var end = 0.0
     var collected: [String] = []    // what the lists had, for the answer
     var began = false               // the present step has done something already
+    var parts = 0                   // so many pieces of a text were sent
     var landed: (app: Program, before: [Seen])?  // where the last step has dragged something to
 
     private(set) var fits: (app: String, all: [Fit]) = ("", [])  // what the call before could not tell apart
