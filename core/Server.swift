@@ -59,9 +59,12 @@ enum Server {
         case "tools/call":
             guard params["name"] as? String == "act" else { return pack(["id": id, "error": ["code": -32602, "message": "there is only act"]]) }
             var out: (text: String, failed: Bool)
-            let act = Act(mac, memory, stopped: stopped)
+            let act = Act(mac, memory, stopped: stopped), untold = memory.lost
+            memory.lost = nil
             do { out = act.run(try Job(params["arguments"] as? [String: Any] ?? [:])) }
             catch { out = ("NOTHING DONE: \((error as? Stop)?.why ?? "\(error)").", true) }
+            // Nobody hears the answer of a job that was called off, so the next one says which text is gone.
+            if stopped() { memory.lost = memory.lost ?? untold } else { memory.lost = nil; if let untold { out.text += "\nThe job before was called off while it replaced a text, and the old text is NOT in its field any more. " + untold } }
             if let app = act.app, let recipes = Options.recipes {
                 let input = params["arguments"] as? [String: Any] ?? [:]
                 recipes.note(input, (app.id, app.name), failed: out.failed)

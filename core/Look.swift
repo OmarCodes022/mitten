@@ -8,7 +8,7 @@ struct View: Equatable {
 }
 
 /// What was told of each app the last time, to say only what is new since then. It lives as long as the tool runs.
-final class Memory { var lines: [String: [String]] = [:], waited: [String: Double] = [:], pressed: (app: String, page: [Seen])?, pages: Set<String> = [], slow: [String: (from: Int, at: Double)] = [:], fits: (app: String, all: [Fit]) = ("", []) }  // pressed: the page before the last press. pages: apps in which something was typed into a page
+final class Memory { var lines: [String: [String]] = [:], waited: [String: Double] = [:], pressed: (app: String, page: [Seen])?, pages: Set<String> = [], slow: [String: (from: Int, at: Double)] = [:], fits: (app: String, all: [Fit]) = ("", []), lost: String? }  // pressed: the page before the last press. pages: apps in which something was typed into a page. lost: an old text that is gone from its field
 
 /// Looking changes nothing. What is told here is information, and says so.
 extension Act {
