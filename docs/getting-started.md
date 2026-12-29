@@ -27,7 +27,7 @@ Two habits help:
 | Claude does not know `act` | `claude mcp list` shows whether Mitten is connected. After adding it, start a new session |
 | `mitten: "..." is not known`, and it ends | An option is written wrong. See [Options](#options) |
 | "Nothing in it can be read, as in a game or a drawing" | The window tells nothing to screen readers. `--pictures` helps there |
-| "... fit equally well" | Two things have the same name. Say which one you mean, like "the one in the sidebar" |
+| "... fit equally well" | Several things have the same name. Claude often gets a number for each and can choose. Or say which one you mean, like "the one in the sidebar" |
 | "... can be read, but only the user presses something there" | This is one of the [places that are yours](safety.md#what-only-you-press) |
 | It is slow in one app | That app is busy. Mitten waits for it, so give it a moment |
 
