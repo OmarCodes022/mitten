@@ -15,7 +15,12 @@ final class Recipes {
         file = URL(fileURLWithPath: path)
         load()
     }
-    private func load() { if let data = try? Data(contentsOf: file), let old = try? JSONDecoder().decode([Recipe].self, from: data) { all = old } }
+    private func load() { if let data = try? Data(contentsOf: file), let old = try? JSONDecoder().decode([Recipe].self, from: data) { all = old.filter { $0.job.isEmpty || Self.isWhole($0.job) } } }
+    private static func isWhole(_ job: String) -> Bool {
+        guard var input = (try? JSONSerialization.jsonObject(with: Data(job.utf8))) as? [String: Any] else { return false }
+        input["app"] = ""
+        return shape(input) != nil
+    }
 
     /// input: what the model has sent. The app: which one it was in the end.
     func note(_ input: [String: Any], _ app: (id: String, name: String), failed: Bool, now: Double = Date.now.timeIntervalSince1970) {
@@ -43,7 +48,9 @@ final class Recipes {
 
     /// The job without what was only said this time. nil when it is not worth keeping, or nobody's business.
     static func shape(_ input: [String: Any]) -> String? {
-        guard let steps = input["steps"] as? [[String: Any]], steps.count > 1, steps.count <= 12, input["app"] != nil else { return nil }
+        guard let steps = input["steps"] as? [[String: Any]], let last = steps.last, steps.count <= 12, input["app"] != nil else { return nil }
+        // One step is worth it when it took a search to find where. One that ends with waiting has not done anything yet.
+        guard input["done_when"] != nil ? steps.count > 1 || last["in"] != nil : steps.count > 1 && last["wait"] == nil else { return nil }
         let known: Set = ["press", "menu", "set", "to", "type", "into", "key", "in", "when", "over", "scroll", "times", "wait", "gone", "seconds", "how", "effect", "icon", "action", "right_press", "window", "collect"]
         var texts: [String] = []
         for s in steps {
