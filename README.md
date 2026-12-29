@@ -24,7 +24,7 @@ An MCP server with one tool. Claude, or another MCP client, uses your apps<br>by
   <img src="docs/images/playground.webp" width="800" alt="A real recording. In one call, Mitten uses twelve kinds of controls on a page: it presses, drags, sets a slider, a date and a color, scrolls and types. The page ticks each one off, 12 of 12 after 12.1 seconds.">
 </picture>
 
-<sub>Real, and in real time: one call, twelve kinds of controls. The page checks each one itself.</sub>
+<sub>Real, and in real time: one call, here from a script, for twelve kinds of controls. The page checks each one itself.</sub>
 
 </div>
 
@@ -128,11 +128,12 @@ Middle times, and for whole requests averages, measured on a Mac with an Apple c
 |---|---|
 | See the whole screen, as text | 0.2 s |
 | Press something by its name, a shortcut, a switch | 0.02 to 0.3 s, 20 of 20 right |
-| Set a slider, choose from a list | 0.4 to 1.2 s, 20 of 20 right |
+| Set a slider, choose from a list, in our practice window | 0.4 to 1.2 s, 20 of 20 right |
 | "Play some Quiet Kettles", from your words to the music, with Claude | 8 to 13 s |
 | The same with a simulated music app, without and with a way that has worked before | 8.4 and 5.2 s |
 
 Each turn of the model takes about 3 seconds, a click a small part of that. That is why the whole job goes into one call.
+On a web page, a slider moves in small steps, about 7 in a second.
 
 Mitten is tested with Claude Sonnet.
 

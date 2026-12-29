@@ -86,12 +86,12 @@
   <section class="wide why">
     <div><h2>All steps in one call</h2><p>The model does not look and think again after each click. That is where the time goes.</p></div>
     <div><h2>Names, not pictures</h2><p>It reads a window as text, as a screen reader does, and presses “Shuffle”, not a point on a picture.</p></div>
-    <div><h2>It checks each step, or stops</h2><p>Then it says where, what is already done, and what the window shows.</p></div>
+    <div><h2>It checks each step, and stops when in doubt</h2><p>Then it says where, what is already done, and what the window shows.</p></div>
   </section>
 
   <section class="wide" style="padding-top:0">
     <h2>One call, twelve kinds of controls</h2>
-    <p class="soft">A real recording, in real time. The page checks each one itself.</p>
+    <p class="soft">A real recording, in real time. The call comes from a script here, and the page checks each control itself.</p>
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="images/playground-still.webp">
       <img src="images/playground.webp" width="960" height="558" loading="lazy" style="display:block; width:100%; height:auto; margin-top:24px; border-radius:20px" alt="In one call, Mitten presses, drags, sets a slider, a date and a color, scrolls and types on a page. The page ticks each one off, 12 of 12 after 12.1 seconds.">
@@ -111,7 +111,7 @@
   { "window": "left" },
   { "app": "Ledger", "window": "right" }
 ] }</pre></div></li>
-      <li><div><h3>“Where does it say invoice?”</h3><p>Looking changes nothing.</p></div>
+      <li><div><h3>“Where does it say invoice?”</h3><p>Looking presses nothing.</p></div>
         <div><pre tabindex="0">{ "app": "Ledger", "steps": [], "find": "invoice" }</pre></div></li>
       <li><div><h3>“Export it, and tell me when it is finished.”</h3><p>One call can wait for minutes.</p></div>
         <div><pre tabindex="0">{ "app": "Cutter", "steps": [
@@ -129,7 +129,7 @@
     <table>
       <tr><th scope="row">See the whole screen<td>0.2 s<td>As text, with all windows
       <tr><th scope="row">Press something by its name<td>0.02 to 0.3 s<td>20 of 20 right
-      <tr><th scope="row">Set a slider, choose from a list<td>0.4 to 1.2 s<td>20 of 20 right
+      <tr><th scope="row">Set a slider, choose from a list<td>0.4 to 1.2 s<td>20 of 20 right, in our practice window. On a web page, a slider moves about 7 small steps in a second
       <tr><th scope="row">“Play some Quiet Kettles”<td>8 to 13 s<td>From your words to the music, with Claude
     </table>
   </section>
@@ -148,7 +148,7 @@
       <h2>Good to know</h2>
       <ul>
         <li>What a window shows goes to your model, when it asks for it or when a job stops. Mitten itself sends nothing anywhere.
-        <li>Sending, buying and deleting need the model’s word. If you want to say yes yourself, <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#say-yes-yourself">your client can ask you</a>.
+        <li>What looks like sending, buying or deleting needs the model’s word. If you want to say yes yourself, <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#say-yes-yourself">your client can ask you</a>.
         <li>Tested with Claude Code on macOS 27, in ten apps from Chrome to Slack.
       </ul>
     </div>
