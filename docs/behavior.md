@@ -223,7 +223,7 @@ The model says in the call what a step does. **The user is not asked.**
 
 | It looks like | Needed |
 |---|---|
-| Sending | `effect: send`, and `when` with the exact name of the open chat, at the top of the window and over the message field |
+| Sending | `effect: send`, and `when` with the exact name of the open chat, at the top of the window and over the message field. In a wide window it may stand beside the field: then it has to be the first text in the bar over the chat, and the window has to be called like it |
 | Buying | `effect: buy` |
 | Deleting, also by dragging | `effect: delete` |
 | Something that may be hard to undo, like confirm, share, install, sign out | Any `effect`, also `none` |
