@@ -250,7 +250,7 @@ Judged by the name, by the inner name in the app, and for "OK", "Yes" or "Contin
 
 ## Why it is built like this
 
-- **One tool and one call for the whole job.** Each turn of the model takes about 3 seconds, a click less than a tenth. So the turns are what has to be saved.
+- **One tool and one call for the whole job.** Each turn of the model takes about 3 seconds, a click a small part of that. So the turns are what has to be saved.
 - **By name and not by place.** A name still fits when the window has moved. And what is found belongs to the window, because it is read from the top down.
 - **Only official interfaces of macOS.** Private ones can do more, like typing in the background, but break with an update.
 - **It stops instead of guessing.** A stop costs one turn. A message to the wrong person cannot be taken back.
