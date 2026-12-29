@@ -44,6 +44,12 @@ final class RealNode: Node {
     func place(_ box: CGRect) {
         var at = box.origin, size = box.size
         guard let p = AXValueCreate(.cgPoint, &at), let s = AXValueCreate(.cgSize, &size) else { return }
+        // In the mode for screen readers, which reading its pages turns on, Chrome only goes half of the way.
+        var pid: pid_t = 0
+        AXUIElementGetPid(it, &pid)
+        let app = AXUIElementCreateApplication(pid), mode = "AXEnhancedUserInterface", isOn = app.get(mode) as? Bool ?? false
+        if isOn { AXUIElementSetAttributeValue(app, mode as CFString, kCFBooleanFalse) }
+        defer { if isOn { for _ in 0..<2 where AXUIElementSetAttributeValue(app, mode as CFString, kCFBooleanTrue) != .success { usleep(200_000) } } }
         for (name, value) in [(kAXSizeAttribute, s), (kAXPositionAttribute, p), (kAXSizeAttribute, s)] { AXUIElementSetAttributeValue(it, name as CFString, value) }  // twice, because a size that hangs over the edge is cut
     }
     private func flag(_ name: String, _ yes: Bool) { AXUIElementSetAttributeValue(it, name as CFString, yes ? kCFBooleanTrue : kCFBooleanFalse) }
