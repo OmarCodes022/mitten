@@ -34,7 +34,10 @@ extension Act {
     /// by its name and judged already, when the place belongs to it.
     func mayClick(_ place: CGPoint, _ known: Seen?, _ step: Job.Step, drops: Bool = false) throws -> Node {
         let at = "\(Int(place.x)),\(Int(place.y))"
-        guard let under = app.at(place) else { throw Stop(why: "at \(at) lies nothing of this app, or another window is over it") }
+        // A window that has just come to the front may lie below the other one for a moment.
+        var found = app.at(place)
+        if found == nil { _ = try until(most: 1) { found = self.app.at(place); return found != nil } }
+        guard let under = found else { throw Stop(why: "at \(at) lies nothing of this app, or another window is over it") }
         let windows = try trees(), menus = try menus()
         var node: Node? = under, hit: (seen: Seen, tree: Seen)?
         for _ in 0..<12 where hit == nil {
