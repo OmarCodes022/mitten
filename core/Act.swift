@@ -3,7 +3,7 @@ import Foundation
 
 /// Does the steps one after the other, and stops at the first thing it cannot confirm.
 final class Act {
-    let mac: Mac, stopped: () -> Bool, memory: Memory
+    let mac: Mac, stopped: () -> Bool, memory: Memory, hands: Hands
     var app: Program!
     var typedIn: Node?              // the field of the last type step, for a key after it
     private var typed: String?      // what was read there at the end
@@ -12,27 +12,33 @@ final class Act {
     var seenPainting = -9.0, sees = false  // whether there was a picture to look at
     var behind = false              // the app must not come to the front, because the user works in another one
     var image: Data?                // of a window that tells nothing
-    private var roots: [Seen] = []  // keeps what was read alive
+    var roots: [Seen] = []          // keeps what was read alive
     var clickedAt: CGPoint?         // of the last right click, where a menu may lie
     var searched: Left?             // until something of the new page is used
     var typedOn = Left([])          // the page before the last typing. Under open suggestions, some hide all the rest
     private var end = 0.0
     var collected: [String] = []    // what the lists had, for the answer
     var began = false               // the present step has done something already
+    var patient = 0                 // how much time the app gets for an answer while this one waits
     var parts = 0                   // so many pieces of a text were sent
     var landed: (app: Program, before: [Seen])?  // where the last step has dragged something to
 
-    private(set) var fits: (app: String, all: [Fit]) = ("", [])  // what the call before could not tell apart
+    var been: Set<String> = [], strange: Set<String> = []  // the apps of this call, and those in which another one did something while this one waited
+    var lost: String?               // an old text that is gone from its field
+    var mine: Any?                  // what the user had copied, while the job copies and puts in
+    var isOverwritten = false       // something else was copied while this one waited
+    var pressed: (app: String, page: [Seen])?  // the page before the last press of this call
 
-    static let patience = 4.0, longest = 600.0, pause = 0.12, soon = [0.6, 0.8]
-    init(_ mac: Mac, _ memory: Memory = Memory(), stopped: @escaping () -> Bool = { false }) { self.mac = mac; self.memory = memory; self.stopped = stopped }
+    private(set) var fits: (app: String, first: Int, all: [Fit]) = ("", 1, [])  // what the call before could not tell apart
+
+    static let hearsOut = 30.0, patience = 4.0, longest = 600.0, pause = 0.12, soon = [0.6, 0.8]
+    init(_ mac: Mac, _ memory: Memory = Memory(), _ hands: Hands = Hands(), stopped: @escaping () -> Bool = { false }) { self.mac = mac; self.memory = memory; self.hands = hands; self.stopped = stopped }
 
     func run(_ job: Job) -> (text: String, failed: Bool) {
         var at = 0
         end = mac.now + Self.longest; behind = job.behind
-        fits = memory.fits; memory.fits = ("", [])  // only for this call
+        fits = memory.fits; memory.fits = ("", 1, [])  // only for this call
         let copying = copyAndPaste(job)
-        var mine: Any?
         func giveBack(_ since: Int) { if let old = mine { mac.sleep(0.6); if mac.copies() == since { mac.restore(old) }; mine = nil } }
         // Left open only when opening it was all that was asked for.
         defer { app?.letGo(); giveBack(mac.copies()); if !job.isOnlyIcon { shut?() } }
@@ -51,6 +57,8 @@ final class Act {
                 at = n + 1; began = false; landed = nil
                 try goOn()
                 if n > 0, step.app == nil, let no = lock() { throw Stop(why: no) }  // the step before may have led to another page
+                if isOverwritten, Self.pastes(step) { throw Stop(why: "something else was copied while this one waited, so nothing is put in") }
+                if Self.copies(step) { isOverwritten = false }
                 if copying?.first == n { mine = mac.clipboard() }
                 let copies = mac.copies()
                 try one(step)
@@ -73,6 +81,7 @@ final class Act {
             return (did + "\"\(short(done))\" is there" + (before && !job.steps.isEmpty ? ", as it was before the job. Each step was confirmed by itself, so there is no need to look again." : ".") + after(), false)
         } catch {
             let stop = error as? Stop ?? Stop(why: "\(error)")
+            if stopped() { return ("STOPPED: \(stop.why).", true) }  // nobody hears it, and others want the hands
             var text = "STOPPED"
             if at > 0, at <= job.steps.count { text += " at step \(at) of \(job.steps.count) (\(job.steps[at - 1].words))" }
             text += ": \(stop.why)."
@@ -85,9 +94,9 @@ final class Act {
     }
 
     /// What a command has answered stands in the field of the terminal, below the line that was typed.
-    func shows(_ tree: Seen, _ text: String) -> Bool {
+    func shows(_ tree: Seen, _ text: String, _ fits: ((String) -> Bool)? = nil) -> Bool {
         if app.id.lowercased() == Self.filler { return false }
-        return tree.shows(text) || tree.all.contains { s in
+        return tree.shows(text, fits) || tree.all.contains { s in
             s.facts.isField && Rules.isTerminal(app, s.facts) && s.facts.text.split(whereSeparator: \.isNewline).suffix(60).contains { match(String($0), text) == 0 }
         }
     }
@@ -115,6 +124,13 @@ final class Act {
         try goOn()
         if Rules.changes(app), let no = lock() { throw Stop(why: no) }
     }
+    /// What cannot be taken back does not happen while the user says something: it may be about just that.
+    private func hold(_ step: Job.Step) throws {
+        guard let effect = step.effect, effect != .none else { return }  // most steps say nothing about it
+        let last = mac.now + Self.hearsOut
+        while Options.isTalkedTo(), mac.now < last { try goOn(); mac.sleep(0.1) }
+        try goOn()
+    }
     func goOn() throws {
         if stopped() { throw Stop(why: "it was called off") }
         if mac.now > end { throw Stop(why: "it took longer than \(Int(Self.longest)) seconds") }
@@ -138,14 +154,16 @@ final class Act {
         }
         return roots.map(\.front)
     }
-    func until(most: Double = Act.patience, _ isSo: () throws -> Bool) throws -> Bool {
-        let until = mac.now + most
+    /// rests: others may have the hands between the looks.
+    func until(most: Double = Act.patience, rests: Bool = false, _ isSo: () throws -> Bool) throws -> Bool {
+        let from = mac.now, until = from + most
         // An app that builds a page may need seconds for one answer. That alone must not use up the time, so there are three looks at least.
         for look in 1... {
             try goOn()
+            let began = mac.now
             if try isSo() { return true }
             if mac.now >= until, look >= 3 || mac.now >= until + 3 * most { return false }
-            mac.sleep(Self.pause)
+            if rests { try pause(since: from, looked: mac.now - began, quick: Self.pause, until: until) } else { mac.sleep(Self.pause) }
         }
         return false
     }
@@ -180,11 +198,17 @@ final class Act {
     // The steps
 
     private func one(_ step: Job.Step) throws {
+        try hold(step)
         if let name = step.app {
             let new = try mac.program(name, opens: !behind)
             if new.id != app.id { app.letGo(); (app, typedIn, searched, typedOn) = (new, nil, nil, Left([])) }
             if let no = lock() { throw Stop(why: no) }
         }
+        been.insert(app.id)
+        var isUse = true
+        switch step.move { case .wait, .branch: isUse = false; default: break }
+        if isUse, strange.contains(app.id) { throw Stop(why: Self.stranger(app)) }
+        defer { if isUse { hands.used[app.id, default: 0] += 1 } }
         switch step.move { case .menu where step.when == nil, .window, .icon: break; default: try open() }
         try passesTerminal(step.move)
         var isProven = false
@@ -231,18 +255,6 @@ final class Act {
         // Something else may have the focus now, so the next key asks the app for it.
         switch step.move { case .type, .key, .file, .wait, .scroll, .branch: break; default: typedIn = nil }
     }
-    /// For minutes, if need be. It looks once in a second, which costs nothing.
-    private func wait(_ text: String, _ gone: Bool, _ most: Double) throws {
-        if !gone, let old = searched {
-            guard try arrived(text, old, most) else { throw Stop(why: "the page with \"\(short(text))\" did not come after the search") }
-            return
-        }
-        let last = mac.now + most
-        while try trees().contains(where: { shows($0, text) }) == gone {
-            guard mac.now < last else { throw Stop(why: "after \(Int(most)) seconds \"\(short(text))\" is \(gone ? "still" : "not") there. With seconds it waits longer") }
-            for _ in 0..<4 { try goOn(); mac.sleep(mac.now > last - most + 5 ? 0.25 : 0.05) }
-        }
-    }
     /// macOS does not tell of windows on another desktop until the app is in front.
     func open() throws {
         guard try app.windows().isEmpty else { return }
@@ -280,7 +292,7 @@ final class Act {
         let isLabel = h.target.facts.isField
         try allow(h.target, tree, step, named: h.named.names + (isLabel ? [name] : []), exact: h.exact)
         let count = mac.copies()
-        memory.pressed = (app.id, [tree])
+        pressed = (app.id, [tree]); memory.pressed = pressed
         if let how = how ?? (isLabel ? .click : nil) { try click(h.target, how, times, step) } else { try push(h.target.node, h.target.facts) }
         try copied(since: count, by: h.target.names)
     }
