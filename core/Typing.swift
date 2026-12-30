@@ -24,7 +24,7 @@ extension Act {
         }
 
         if text.contains("\n"), facts.role != "AXTextArea" || Rules.isSearch(facts) { throw Stop(why: "\(short(name)) takes only one line") }
-        (typedIn, typedOn) = (node, Left([tree], memory.pressed.map { $0.app == app.id ? $0.page : [] } ?? []))  // a press on the field may have hidden the page already
+        (typedIn, typedOn) = (node, Left([tree], (pressed ?? memory.pressed).map { $0.app == app.id ? $0.page : [] } ?? []))  // a press on the field may have hidden the page already
         if behind, !app.isFront() {
             try goOn()
             guard field.isWeb ? node.write(goal) : { node.focus(); return node.select(range) || old.isEmpty }() && node.insert(text) else { throw Stop(why: "\(short(name)) takes no text while \(app.name) is behind") }
@@ -138,8 +138,8 @@ extension Act {
     }
     static let tellable = 20_000
     private func gone(_ why: String, _ old: String) -> Stop {
-        memory.lost = "This was all of it:" + Self.told(old)
-        return Stop(why: why + ". " + memory.lost!)
+        lost = "This was all of it:" + Self.told(old)
+        return Stop(why: why + ". " + lost!)
     }
     /// With a sign before each line, so that none of them can look like an answer of the tool.
     private static func told(_ text: String) -> String { "\n" + text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { "> \($0)\n" }.joined() + "Here it ends" }
