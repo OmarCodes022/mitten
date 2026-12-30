@@ -11,11 +11,13 @@ final class Seen {
     init(_ node: Node, _ facts: Facts, _ up: Seen?) { self.node = node; self.facts = facts; self.up = up; isInSecret = !facts.isField && (up.map { $0.isInSecret || $0.isSecret } ?? false) }
 
     static let most = 8_000, deepest = 80
-    static func read(_ top: Node) throws -> Seen? {
+    /// unless: whether somebody else should have the hands first.
+    static func read(_ top: Node, unless isWanted: () -> Bool = { false }) throws -> Seen? {
         var count = 0
         func walk(_ node: Node, _ up: Seen?, _ depth: Int) throws -> Seen? {
             count += 1
             guard count <= most, depth <= deepest else { throw Stop(why: "the window has too many parts to be sure that a name is there only once") }
+            if isWanted() { throw Stop(why: Stop.wanted) }
             guard let (facts, children) = try node.read() else { return nil }
             let seen = Seen(node, facts, up)
             seen.kids = try children.compactMap { try walk($0, seen, depth + 1) }
@@ -24,7 +26,12 @@ final class Seen {
         return try walk(top, nil, 0)
     }
 
-    var all: [Seen] { [self] + kids.flatMap(\.all) }
+    var all: [Seen] {
+        var out: [Seen] = []
+        func add(_ s: Seen) { out.append(s); s.kids.forEach(add) }
+        add(self)
+        return out
+    }
     var ups: [Seen] { up.map { [$0] + $0.ups } ?? [] }
     var isSecret: Bool { facts.isField && Rules.isSecret(facts) }
     var isWeb: Bool { facts.role == "AXWebArea" || ups.contains { $0.facts.role == "AXWebArea" } }
@@ -59,11 +66,13 @@ final class Seen {
     }
 
     /// Where a text can be read, outside of fields, because there it may just have been typed.
-    func shows(_ text: String) -> Bool { !places(text).isEmpty }
-    func places(_ text: String) -> [Seen] {
-        all.filter { s in
-            !s.facts.isField && !s.ups.contains { $0.facts.isField }
-                && (s.facts.names + [s.facts.role == "AXStaticText" ? s.facts.value ?? "" : ""]).contains { match($0, text) != nil }
+    /// fits: for somebody who looks again and again, and remembers what did not fit.
+    func shows(_ text: String, _ fits: ((String) -> Bool)? = nil) -> Bool { !places(text, fits).isEmpty }
+    func places(_ text: String, _ fits: ((String) -> Bool)? = nil) -> [Seen] {
+        let fits = fits ?? { match($0, text) != nil }
+        return all.filter { s in
+            !s.facts.isField && (s.facts.names + [s.facts.role == "AXStaticText" ? s.facts.value ?? "" : ""]).contains(where: fits)
+                && !s.ups.contains { $0.facts.isField }
         }
     }
 
