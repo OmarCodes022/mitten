@@ -30,6 +30,7 @@ protocol Program: AnyObject {
     var isRegular: Bool { get }   // has a place in the Dock
     var isNew: Bool { get }       // was only opened for this job
     var isPanel: Bool { get }     // only what an icon has opened, not the app itself
+    func answers() -> Bool        // false while it hangs. One that has quit has nothing to say, and that is an answer
     func windows() throws -> [Node]  // the one with the focus first
     func menuBar() throws -> Node?
     func focused() throws -> Node?   // asked anew each time
@@ -118,5 +119,5 @@ struct Facts: Equatable {
 /// Why it stopped, in words for the model.
 struct Stop: Error {
     var why: String, near: [String] = [], hits: [Find.Hit] = []
-    static let busy = "the app does not answer"
+    static let busy = "the app does not answer", wanted = "another call has the hands first"
 }

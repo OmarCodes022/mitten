@@ -105,6 +105,10 @@ final class RealProgram: Program {
         return parts.contains { p in ["Chrom", "Electron", "Brave Browser", "Microsoft Edge", "Vivaldi", "ArcCore"].contains { p.contains($0) } }
     }
 
+    func answers() -> Bool {
+        var role: AnyObject?
+        return AXUIElementCopyAttributeValue(top, kAXRoleAttribute as CFString, &role) != .cannotComplete || kill(app.processIdentifier, 0) != 0
+    }
     func windows() throws -> [Node] {
         _ = wakesWeb
         var all: [AXUIElement] = []
