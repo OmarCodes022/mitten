@@ -14,6 +14,7 @@ If your app starts an MCP client, name Mitten in its configuration:
 
 - `--closed` closes your own app to it, so that the model cannot press its buttons. It counts for all ids that begin like this, and you can repeat it. It only adds to the [places that only the user presses](behavior.md#what-only-the-user-presses).
 - `--learn /whole/path.json` keeps what has worked. Your app may show that file, and take something out of it: it is read again before each change.
+- `--hold-while /whole/path` waits before it sends, buys or deletes, as long as that file is there (30 seconds at most, and a file older than a minute does not count). Make the file while your user talks to you, and "no, wait" comes in time.
 - `--pictures` says that the user has agreed to pictures of windows. Without the right of macOS, there is still no picture, and no question comes up.
 - An option that it does not know ends it with code 2 and a line on standard error.
 
@@ -31,7 +32,7 @@ One JSON object in each line. No client library is needed:
 ```
 
 - It knows `initialize`, `ping`, `tools/list` and `tools/call`.
-- Calls run one after the other. A cancelled one ends before its next step or its next piece of text, and gets no answer. When it could not bring back a text that it was replacing, the next answer has that text.
+- Several calls may be open at once. They take turns, and one that waits lets the others go first, so answers can come in another order than the calls: go by the `id`. [More about it](behavior.md#several-calls-at-once). A cancelled one ends before its next step or its next piece of text, and gets no answer. When it could not bring back a text that it was replacing, the next answer has that text.
 - It ends when its input ends.
 
 The [cookbook](cookbook.md) has the calls.
