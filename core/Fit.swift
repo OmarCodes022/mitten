@@ -29,14 +29,18 @@ extension Act {
     /// What fits, for the answer. With numbers, if each can be told again and nothing in the window says one of them already.
     func listed(_ stop: Stop) -> String {
         let new = stop.hits.compactMap(Fit.init), all = ((try? trees() + menus()) ?? []).flatMap(\.all)
-        guard !new.isEmpty, new.count == stop.near.count, !all.isEmpty, !new.indices.contains(where: { n in all.contains { Fit.says($0, "#\(n + 1)") } }) else { return "These fit:\n" + stop.near.joined(separator: "\n") }
-        memory.fits = (app.id, new)
-        return "These fit. In the very next call, the number is enough as the name, like {\"press\": \"#2\"}:\n" + stop.near.enumerated().map { "#\($0 + 1) \($1)" }.joined(separator: "\n")
+        // Another caller may still have an answer with numbers that nobody has used, so these go on from there.
+        let first = mac.now - memory.given.at < 60 ? memory.given.last + 1 : 1
+        guard !new.isEmpty, new.count == stop.near.count, !all.isEmpty, !new.indices.contains(where: { n in all.contains { Fit.says($0, "#\(n + first)") } }) else { return "These fit:\n" + stop.near.joined(separator: "\n") }
+        memory.fits = (app.id, first, new)
+        memory.given = (first + new.count - 1, mac.now)
+        return "These fit. In the very next call, the number is enough as the name, like {\"press\": \"#\(first + 1)\"}:\n" + stop.near.enumerated().map { "#\($0 + first) \($1)" }.joined(separator: "\n")
     }
     /// What the call right before has called so.
     func fit(_ name: String) -> Fit? {
-        guard Fit.isNumber(name), fits.app == app.id, let n = Int(name.dropFirst()), fits.all.indices.contains(n - 1) else { return nil }
-        return fits.all[n - 1]
+        guard Fit.isNumber(name), fits.app == app.id, let n = Int(name.dropFirst()).map({ $0 - fits.first }), fits.all.indices.contains(n) else { return nil }
+        if memory.given.last == fits.first + fits.all.count - 1 { memory.given.last = 0 }
+        return fits.all[n]
     }
     func numbered(_ fit: Fit, _ name: String, _ tree: Seen) throws -> Find.Hit? {
         let all = try menus() + [tree]
