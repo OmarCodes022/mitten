@@ -1,9 +1,9 @@
 # How Mitten behaves
 
-Everything it does, waits for and refuses, for version 2.1. If the program does something else, that is a mistake: either here or there.
+Everything it does, waits for and refuses, for version 2.2. If the program does something else, that is a mistake: either here or there.
 This is the reference. For calls to copy, see the [cookbook](cookbook.md). For what is safe, see [here](safety.md).
 
-[Finding](#finding) · [Pressing](#pressing) · [Typing](#typing) · [Keys](#keys) · [Mouse](#mouse) · [Values](#values) · [Menu bar and notifications](#menu-bar-and-notifications) · [Passwords](#passwords) · [Behind other apps](#behind-other-apps) · [What it learns](#what-it-learns) · [Windows and files](#windows-and-files) · [Longer jobs](#longer-jobs) · [Seeing](#seeing) · [Proof](#proof) · [What only the user presses](#what-only-the-user-presses) · [What needs a word](#what-needs-a-word) · [Times and sizes](#times-and-sizes) · [Why it is built like this](#why-it-is-built-like-this)
+[Finding](#finding) · [Pressing](#pressing) · [Typing](#typing) · [Keys](#keys) · [Mouse](#mouse) · [Values](#values) · [Menu bar and notifications](#menu-bar-and-notifications) · [Passwords](#passwords) · [Behind other apps](#behind-other-apps) · [What it learns](#what-it-learns) · [Windows and files](#windows-and-files) · [Longer jobs](#longer-jobs) · [Several calls at once](#several-calls-at-once) · [Seeing](#seeing) · [Proof](#proof) · [What only the user presses](#what-only-the-user-presses) · [What needs a word](#what-needs-a-word) · [Times and sizes](#times-and-sizes) · [Why it is built like this](#why-it-is-built-like-this)
 
 ## A job
 
@@ -158,13 +158,23 @@ Only when it was started with `--learn` and a file.
 
 | Step | What it does |
 |---|---|
-| `wait`, `gone` | Waits until a text is there, or is not there any more. `wait` 10 seconds, `gone` 60, or up to 600 with `seconds`. After a search it stops as soon as the new page stands still without it, unless `seconds` says more than 10 |
+| `wait`, `gone` | Waits until a text is there, or is not there any more. `wait` 10 seconds, `gone` 60, or up to 600 with `seconds`. After a search it stops as soon as the new page stands still without it, unless `seconds` says more than 10. Meanwhile, [other calls](#several-calls-at-once) go on |
 | `if`, `then`, `else` | Looks for 1.5 seconds whether a text is there, and does one or the other |
 | `each`, `do` | The same steps for each word of a list. `$` stands for the word |
 | `app` in a step | Goes on in another app from there |
 | `collect` | Reads a long list from its top to its end by scrolling, and puts the pieces together. If two pieces do not fit, the answer says that some may be missing |
 
 All steps in them follow the same rules as any other.
+
+## Several calls at once
+
+There is one mouse, one keyboard and one app in front, so the calls take turns, each as a whole, in the order in which they came. One that waits with `wait` or `gone` lets the others go first.
+
+- The first second of a wait still belongs to its call, since most things come at once. After that, others may do their steps between two looks. A look that is on its way ends early for them, but it gets its turn after 2 seconds at the latest, or when the call before it is done.
+- **When another call has used the same app meanwhile,** the call that waited does nothing more in it and stops, because the page, the field and the selection may belong to the other one now. The answer says so, and which steps are done. After `gone` it also stops, since the text may only be on another page. Other apps are no problem: the own one comes to the front again before a key or a click.
+- When something else was copied meanwhile, nothing is put in.
+- Numbers like `#2` go on counting when an answer with numbers was given to another call in the last minute, so none of them means two things.
+- `fill` keeps its turn while the user confirms, because its window closes when another app comes to the front.
 
 ## Seeing
 
@@ -246,7 +256,7 @@ Judged by the name, by the inner name in the app, and for "OK", "Yes" or "Contin
 | Waits for the focus | 0.7 s, then a click on the field, then 1.5 s |
 | Waits for one answer of an app | 0.6 s, then 0.8 s, then 1.5 s, 0.4 s for the whole screen, and 0.15 to 0.3 s in the first seconds of waiting for the proof. An app that needed the longer time gets it at once for the next minute |
 | Waits for what an icon opens | 1.5 s |
-| Looks again every | 0.12 s. `wait` and `gone`: 0.2 s, after 5 seconds once in a second |
+| Looks again every | 0.12 s. `wait` and `gone`: 0.2 s, after 5 seconds once in a second. When a look takes long, as at a large page, the pause gets longer, up to 10 s |
 | A job | 10 minutes and 100 steps, 400 with `each` |
 | A text | 20,000 letters |
 | A window | 8,000 parts, 80 levels deep |
