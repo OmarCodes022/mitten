@@ -32,17 +32,18 @@ extension Act {
     }
     /// Copied and put in again within one job, it was only a way, and the user keeps their own. From the first to the last of these steps.
     func copyAndPaste(_ job: Job) -> (first: Int, last: Int)? {
-        func uses(_ s: Job.Step, _ key: Set<String>, _ named: ([String]) -> Bool) -> Bool {
-            switch s.move {
-            case .key(let c, _): return key.contains(c.key) && c.held.contains(.cmd)
-            case .menu(let path): return named([path.last ?? ""])
-            case .press(let name, _, _): return named([name])
-            case .branch(_, let yes, let no): return (yes + no).contains { uses($0, key, named) }
-            default: return false
-            }
-        }
-        guard let first = job.steps.firstIndex(where: { uses($0, ["c", "x"], Rules.copies) }), let last = job.steps.lastIndex(where: { uses($0, ["v"], Rules.pastes) }), last >= first,
-              !job.steps[(last + 1)...].contains(where: { uses($0, ["c", "x"], Rules.copies) }) else { return nil }
+        guard let first = job.steps.firstIndex(where: Self.copies), let last = job.steps.lastIndex(where: Self.pastes), last >= first, !job.steps[(last + 1)...].contains(where: Self.copies) else { return nil }
         return (first, last)
+    }
+    static func copies(_ s: Job.Step) -> Bool { uses(s, ["c", "x"], Rules.copies) }
+    static func pastes(_ s: Job.Step) -> Bool { uses(s, ["v"], Rules.pastes) }
+    private static func uses(_ s: Job.Step, _ key: Set<String>, _ named: ([String]) -> Bool) -> Bool {
+        switch s.move {
+        case .key(let c, _): return key.contains(c.key) && c.held.contains(.cmd)
+        case .menu(let path): return named([path.last ?? ""])
+        case .press(let name, _, _): return named([name])
+        case .branch(_, let yes, let no): return (yes + no).contains { uses($0, key, named) }
+        default: return false
+        }
     }
 }

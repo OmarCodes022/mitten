@@ -1,7 +1,7 @@
 import Foundation
 
 /// A pretended Mac with a clock of its own, in which things happen later.
-final class FakeMac: Mac {
+class FakeMac: Mac {
     var now = 0.0, apps: [FakeApp], later: [(at: Double, what: () -> Void)] = []
     init(_ apps: FakeApp...) { self.apps = apps }
     func after(_ s: Double, _ what: @escaping () -> Void) { later.append((now + s, what)) }
@@ -63,7 +63,9 @@ final class FakeApp: Program {
     var onSoft: (() -> Void)?
     func softReturn() { if let onSoft { return onSoft() }; if sendsOnBreak { focus?.facts.value = "" } else { focus?.put("\n") } }
     init(_ id: String, _ name: String, _ wins: FakeNode...) { self.id = id; self.name = name; self.wins = wins; wins.forEach { $0.adopt(self, nil) } }
-    func windows() -> [Node] { hidden ? [] : wins }
+    var hangs: (() -> Bool)?
+    func answers() -> Bool { hangs?() != true }
+    func windows() -> [Node] { hangs?() == true || hidden ? [] : wins }
     func menuBar() -> Node? { bar }
     func focused() -> Node? { focus }
     func isFront() -> Bool { inFront }

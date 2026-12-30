@@ -9,8 +9,10 @@ extension Act {
         func provesGoal() throws {
             if step.goesElsewhere, let when = step.when, !(try until { try trees().first?.isTitled(when) ?? false }) { throw Stop(why: "\"\(short(when))\" is not the title of the open chat in \(theirs.name), so it is not proven where this goes") }
         }
+        if strange.contains(theirs.id) { throw Stop(why: Self.stranger(theirs)) }
         guard theirs.id != mine.id else { try provesGoal(); return try drag(name, to, step) }
-        defer { mine.letGo(); theirs.letGo() }
+        been.insert(theirs.id)
+        defer { mine.letGo(); theirs.letGo(); hands.used[theirs.id, default: 0] += 1 }
         /// The rules of the app in which something happens count for it. When it stops there, the answer shows that app.
         func there<T>(_ what: () throws -> T) throws -> T { app = theirs; let it = try what(); app = mine; return it }
         let outside = Job.Step(move: step.move, effect: step.effect, when: nil, inside: nil, over: nil, app: nil, extra: nil)

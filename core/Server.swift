@@ -47,7 +47,7 @@ enum Server {
     }
 
     /// nil when no answer is due.
-    static func answer(_ line: String, _ mac: Mac, stopped: @escaping () -> Bool = { false }) -> String? {
+    static func answer(_ line: String, _ mac: Mac, _ hands: Hands = Hands(), stopped: @escaping () -> Bool = { false }) -> String? {
         guard let ask = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { return pack(["id": NSNull(), "error": ["code": -32700, "message": "not JSON"]]) }
         guard let id = ask["id"], let method = ask["method"] as? String else { return nil }
         let params = ask["params"] as? [String: Any] ?? [:]
@@ -59,12 +59,11 @@ enum Server {
         case "tools/call":
             guard params["name"] as? String == "act" else { return pack(["id": id, "error": ["code": -32602, "message": "there is only act"]]) }
             var out: (text: String, failed: Bool)
-            let act = Act(mac, memory, stopped: stopped), untold = memory.lost
-            memory.lost = nil
+            let act = Act(mac, memory, hands, stopped: stopped)
             do { out = act.run(try Job(params["arguments"] as? [String: Any] ?? [:])) }
             catch { out = ("NOTHING DONE: \((error as? Stop)?.why ?? "\(error)").", true) }
             // Nobody hears the answer of a job that was called off, so the next one says which text is gone.
-            if stopped() { memory.lost = memory.lost ?? untold } else { memory.lost = nil; if let untold { out.text += "\nThe job before was called off while it replaced a text, and the old text is NOT in its field any more. " + untold } }
+            if stopped() { memory.lost = act.lost ?? memory.lost } else if let untold = memory.lost { memory.lost = nil; out.text += "\nThe job before was called off while it replaced a text, and the old text is NOT in its field any more. " + untold }
             if let app = act.app, let recipes = Options.recipes {
                 let input = params["arguments"] as? [String: Any] ?? [:]
                 recipes.note(input, (app.id, app.name), failed: out.failed)

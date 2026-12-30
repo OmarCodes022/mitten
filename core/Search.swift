@@ -22,11 +22,13 @@ extension Act {
     private func isSameAddress(_ left: Left, _ now: [Seen]) -> Bool { left.address != nil && (Left.address(now) ?? left.address) == left.address }
 
     /// Whether the text is on the new page: at a place that was not there before, or at an old one once nothing changes any more.
-    func arrived(_ when: String, _ left: Left, _ most: Double = Act.forPage) throws -> Bool {
+    func arrived(_ when: String, _ left: Left, _ most: Double = Act.forPage, rests: Bool = false) throws -> Bool {
         let before = left.trees.flatMap { $0.places(when) }, was = left.last.flatMap(\.text)
         var last: [String] = [], since = mac.now, isOver = false
-        return try until(most: most) {
-            let now = try self.trees(), places = now.flatMap { $0.places(when) }
+        let end = mac.now + most
+        return try until(most: most, rests: rests) {
+            guard let now = rests ? try self.glimpse(isLast: self.mac.now >= end) : try self.trees() else { return false }
+            let places = now.flatMap { $0.places(when) }
             if places.contains(where: { p in !before.contains { $0.node.isSame(p.node) } }) { return true }
             // Some pages never come to rest. Another address with the text on it is the new one.
             if !places.isEmpty, left.address != nil, let new = Left.address(now), new != left.address { return true }
