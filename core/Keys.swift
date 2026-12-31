@@ -33,7 +33,6 @@ struct Chord: Equatable {
     var isQuiet: Bool { isPlain && key != "tab" && key != "escape" && (Self.moves.contains(key) || key.hasSuffix("delete")) }
     func judge(inField: Bool) -> Rules.Verdict {
         if key == "delete" || key == "forward_delete" { return inField && held.isSubset(of: [.shift, .option]) ? .fine : .looks(.delete, hard: false) }
-        if key == "return", !isPlain { return .looks(.send, hard: false) }
         if Self.harmless.contains(words) || Self.moves.contains(key) && !held.contains(.control) || key == "tab" { return .fine }
         return .unclear("what \(words) does differs from app to app")
     }
