@@ -19,14 +19,14 @@ This is the reference. For calls to copy, see the [cookbook](cookbook.md). For w
 |---|---|
 | The name is not there yet | It looks again for up to 4 seconds |
 | Two things have the same name | Stop, with up to 20 of them named. `in` or more of the name helps. When each can be told again, they get numbers like `#2`, and the very next call can use that as the name |
-| A number | Counts only in the call right after. The same thing with the same words around it is used, or nothing. What may send, buy, delete or allow gets no number. Anywhere else, "#123" only fits a name in which "#123" is written, not "123". After typing into "#2", leave `in` out for the key |
-| Several places are called like `in` | The one that has the thing is meant. For what sends, buys or deletes, that is not enough |
+| A number | Counts only in the call right after. The same thing with the same words around it is used, or nothing. What may buy, delete or allow gets no number. Anywhere else, "#123" only fits a name in which "#123" is written, not "123". After typing into "#2", leave `in` out for the key |
+| Several places are called like `in` | The one that has the thing is meant. For what buys or deletes, that is not enough |
 | `in` as an answer has printed it, like `link "Liked Music..."` | Is understood |
 | It is not in the place that `in` names | Stop, and the answer says where it is |
 | A file in Finder | Is found by its whole name, as it is written there. `press` clicks it with the mouse |
 | The same thing is listed several times, as Chrome does with its tabs | It counts once, when the place is the same too |
 | A link lies around a button of the same name | The inner one is meant |
-| Part of the name | Is enough, by whole words. The exact name wins. For what sends, buys, deletes or is unclear, the whole name is needed |
+| Part of the name | Is enough, by whole words. The exact name wins. For what buys, deletes or is unclear, the whole name is needed |
 | A field without a name | Its hint is its name, like "Search songs". Otherwise the text that stands in it |
 | A sheet lies over the window | Only the sheet counts |
 | An open menu | Is looked through before the window |
@@ -73,10 +73,10 @@ and letters, digits and signs together with `cmd`, `option` or `control`. `shift
 - `return` in a search needs nothing. Afterwards, everything is about the **new** page: `when`, `wait`, `if`, `done_when` and the next thing that is used. The text has to be at a place where it was not before, or nothing changes for 2 seconds. A button that was there before counts as new when other texts have taken the place of the old ones around it. When a page shows its new heading and keeps the old list for a longer time, the old button can still be meant: use a `done_when` that only the new page has.
 - The same search again waits for nothing when its page is open already.
 - A letter or digit alone, and a key that is held with `seconds` (up to 10), only go to a window that draws itself, like a game. Everywhere else that is a stop. Shortcuts are not held, and `delete`, `return` and `space` need `effect` there. When nobody can see a picture of the window, a letter needs `effect` too.
-- `return` in any other field needs `effect`. In a message field it counts as sending.
+- `return` in a message or a text of several lines needs nothing. In any other field, and in a terminal, it needs `effect`.
 - When a window has a main button, `return` is judged like pressing that button.
 - Shortcuts that are the same in all apps go through: copy, paste, undo, find, new, save, close, tabs and the like. All others need `effect`, because each app does something else with them.
-- `delete` outside of a field and `cmd+delete` count as deleting, `cmd+return` as sending. In a message field every kind of `return` does.
+- `delete` outside of a field and `cmd+delete` count as deleting. `cmd+return` needs nothing in a message, and elsewhere it needs `effect`.
 - With `times`, it is checked again before each key. If a question comes up after the first one, the second does not go out. For arrows and `delete`, which answer nothing, it is enough that the same place still has the focus.
 - After `tab`, a press or a click, the next plain key goes to whatever has the focus then.
 - In an open menu, `return` and `space` are refused, because nothing tells what they choose. `press` does it by name.
@@ -92,7 +92,7 @@ The mouse of the user goes there for a moment, and back.
 
 - `right_press` first asks the app for its menu, and only uses the mouse if that does not open one.
 - `scroll` moves about half a page for each of `times`, in the largest part that scrolls or in the one named with `in`. If nothing moves, it stops and says so.
-- `drag` is judged by the place it goes to. With `to_app`, that place is in another app that runs. When one window lies over the other, both stand side by side for that moment and go back. The rules of the other app count too, and with `effect: send`, `when` is the open chat there. A window in full screen is a stop.
+- `drag` is judged by the place it goes to. With `to_app`, that place is in another app that runs. When one window lies over the other, both stand side by side for that moment and go back. The rules of the other app count too, and with `effect: send`, `when` is a text that has to stand there. A window in full screen is a stop.
 - After a drag into another app, something new has to stand there within 3 seconds, and the answer says what. That can also be a clock, so give a `done_when`: it is looked for in the other app.
 - `press` with `how` clicks with the mouse: `click`, `double`, `triple`, `right`, `hold` (`times` is seconds), or with `cmd`, `shift` or `option` held down. `hover` leaves the mouse there until the job is over.
 - `press_at` does the same at a place. The app is asked first what lies there, and that is judged like a press. A place without a name needs `effect`. Right before the click it is asked once more.
@@ -233,7 +233,7 @@ The model says in the call what a step does. **The user is not asked.**
 
 | It looks like | Needed |
 |---|---|
-| Sending | `effect: send`, and `when` with the exact name of the open chat, at the top of the window and over the message field. In a wide window it may stand beside the field: then it has to be the first text in the bar over the chat, and the window has to be called like it |
+| Sending, posting, submitting | Nothing. It is a button like any other |
 | Buying | `effect: buy` |
 | Deleting, also by dragging | `effect: delete` |
 | Something that may be hard to undo, like confirm, share, install, sign out | Any `effect`, also `none` |
@@ -241,7 +241,7 @@ The model says in the call what a step does. **The user is not asked.**
 
 Judged by the name, by the inner name in the app, and for "OK", "Yes" or "Continue" by a question next to it, like "Delete 3 files?". A menu item counts like the menu it lies in, and a button that is only a price counts as buying. In English, French, German, Spanish, Italian, Dutch and Portuguese, and the plain words for it in more languages.
 
-"New Post", "Order history", "Purchase history", and "Post" with history, guidelines, insights or analytics only open something, so they need no word. Only the exact names count.
+"Order history" and "Purchase history" only open something, so they need no word. Only the exact names count.
 
 ## Times and sizes
 
