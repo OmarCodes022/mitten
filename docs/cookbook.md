@@ -75,7 +75,7 @@ Looking changes nothing. `steps` is always there, and empty for a look.
 
 ## Messages
 
-**Send.** The chat is opened first. `when` has to be the whole name at the top of the chat, or nothing is sent.
+**Send.** The chat is opened first, then Send is a button like any other.
 
 ```json
 {
@@ -83,7 +83,7 @@ Looking changes nothing. `steps` is always there, and empty for a look.
   "steps": [
     { "press": "Anna", "in": "Chats" },
     { "type": "I'm ten minutes late", "into": "Message", "when": "Anna" },
-    { "press": "Send", "when": "Anna", "effect": "send" }
+    { "press": "Send" }
   ]
 }
 ```
@@ -104,7 +104,7 @@ Looking changes nothing. `steps` is always there, and empty for a look.
   "app": "Chatter",
   "steps": [
     { "file": "/Users/you/Pictures/beach.jpg", "into": "Message" },
-    { "press": "Send", "when": "Anna", "effect": "send" }
+    { "press": "Send" }
   ]
 }
 ```
@@ -239,7 +239,7 @@ The answer says why, and what the window shows. The steps before are done, so go
 | `2 fit "..." equally well` | The number from the list, like `#2`, in the very next call. Or more of the name, or `in` |
 | `it was dragged, but nothing changed in ...` | Look first, then use `file` with `into`, or copy and paste |
 | `there is text in it already` | `over`: `replace` or `add` |
-| `it looks like send`, `buy` or `delete` | `effect`, if the user asked for exactly that |
+| `it looks like buy` or `delete` | `effect`, if the user asked for exactly that |
 | `for something like this, the whole name is needed` | Write the name as it stands on the button |
 | `"..." is a field` | `type` with `into`, not `press` |
 | `all steps are done and confirmed, but "..." is not there` | Look once, as the answer says. It may only need longer, or the text was wrong |
@@ -278,7 +278,7 @@ And these can be added:
 | `when` | A text that has to be on the screen first | Any step |
 | `in` | The part of the window to look in. For `key` the field, for `window` a word of its title | Steps that look for something |
 | `app` | Goes on in another app from here | Any step |
-| `effect` | `send`, `buy`, `delete` or `none`. Needed for [what looks like it](behavior.md#what-needs-a-word) | Any step |
+| `effect` | `buy`, `delete` or `none`. Needed for [what looks like it](behavior.md#what-needs-a-word). `send` is understood too, and never needed | Any step |
 | `how` | `click`, `double`, `triple`, `right`, `hold`, `hover`, or with `cmd`, `shift`, `option` | `press`, `press_at` |
 | `action` | Something else that the app offers for it, like `Close` | `press`, without `how` |
 | `over` | `replace` or `add`, when there is text in it | `type` |
