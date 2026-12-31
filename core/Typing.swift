@@ -220,8 +220,10 @@ extension Act {
         if !isEnter, let no = Rules.objection(key.key == "space" && key.isPlain ? .fine : key.judge(inField: true), step.effect) { throw Stop(why: "\(key.words): \(no)") }
         if isEnter {
             try mainButton(of: seen, tree, step)
-            if Rules.isMessage(facts), !Rules.isSearch(facts), step.effect != .send { throw Stop(why: "return may send what stands in \(short(seen.line)). Say effect: send with when, if the user asked for that") }
-            if !Rules.isSearch(facts), step.effect == nil { throw Stop(why: "return in \(short(seen.line)) may do something that cannot be undone. Say what it does with effect: none, send, buy or delete") }
+            // In a message it sends, like the button. In a form or a terminal it may do anything.
+            let isText = (Rules.isMessage(facts) || facts.role == "AXTextArea" && key.isPlain) && !Rules.isTerminal(app, facts)
+            if !isText, !Rules.isSearch(facts), step.effect == nil { throw Stop(why: "return in \(short(seen.line)) may do something that cannot be undone. Say what it does with effect: none, send, buy or delete") }
+            if isText, step.effect != Effect.none { sent = true; try hearOut() }
         }
         if seen.isWeb { try front() }
         try focus(node); try front(); try focus(node)
@@ -232,7 +234,7 @@ extension Act {
         app.key(key)
     }
     private func holder(_ step: Job.Step) throws -> ([Seen], Node) {
-        let all = Array(try trees().prefix(step.effect == .send ? 1 : .max))
+        let all = try trees()
         guard let name = step.inside else {
             guard let typedIn else { throw Stop(why: "a key needs in: the name of the field, or a type step before it") }
             return (all, typedIn)

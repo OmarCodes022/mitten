@@ -7,7 +7,7 @@ extension Act {
     func drag(_ name: String, _ to: String, of other: String, _ step: Job.Step) throws {
         let mine = app!, theirs = try mac.program(other, opens: false)
         func provesGoal() throws {
-            if step.goesElsewhere, let when = step.when, !(try until { try trees().first?.isTitled(when) ?? false }) { throw Stop(why: "\"\(short(when))\" is not the title of the open chat in \(theirs.name), so it is not proven where this goes") }
+            if step.goesElsewhere, let when = step.when, !(try until { try trees().contains { $0.shows(when) } }) { throw Stop(why: "\"\(short(when))\" is not on the screen in \(theirs.name)") }
         }
         if strange.contains(theirs.id) { throw Stop(why: Self.stranger(theirs)) }
         guard theirs.id != mine.id else { try provesGoal(); return try drag(name, to, step) }

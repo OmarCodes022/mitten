@@ -62,9 +62,10 @@ extension Act {
         app.drag(from, end, slowly: false)
     }
 
-    /// Where it goes decides what happens: the trash deletes, a chat may send. In Finder, the text of a field is the name.
+    /// Where it goes decides what happens: the trash deletes. In Finder, the text of a field is the name.
     func mayDrop(_ goal: Find.Hit, _ to: String, _ step: Job.Step) throws {
         if let no = Rules.objection(Rules.judge(goal.target.facts.isField && goal.target.facts.text == to ? [to] : goal.target.names, hints: goal.target.facts.hints, content: Facts.content.contains(goal.target.facts.role)), step.effect) { throw Stop(why: "\"\(short(to))\": \(no)") }
+        try sends(goal.target.names)
     }
 
     func thing(_ name: String, _ step: Job.Step) throws -> (Find.Hit, Seen) {

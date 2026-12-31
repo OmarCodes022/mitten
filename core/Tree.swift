@@ -76,38 +76,6 @@ final class Seen {
         }
     }
 
-    /// The title of the open chat: exactly this name, at the top of the window, over the field for the message. The same name also stands in the
-    /// list of chats, as a sender in a group, or in a text, and none of that says where a message goes.
-    func isTitled(_ name: String) -> Bool {
-        let fields = all.filter { $0.facts.isField && !Rules.isSearch($0.facts) }.compactMap { $0.node.frame() }
-        guard let window = node.frame(), let field = fields.max(by: { $0.minY < $1.minY }) else { return false }
-        return all.contains { (s: Seen) -> Bool in
-            guard !s.facts.isField, s.up != nil, s.facts.names.contains(where: { match($0, name) == 0 }), let box = s.node.frame(), box.maxY <= field.minY, box.minY - window.minY < Self.top else { return false }
-            return (field.minX - 10...field.maxX + 10).contains(box.midX) || s.leads(box, over: fields).map { bar in facts.names.contains { s.isCalled($0, name, bar) } } ?? false
-        }
-    }
-    /// "Anna - Notes" and "Anna (2)" are Anna. "Anna Berg" and "Anna and Bob" are others. Some put only a space before what stands beside the title
-    /// in the bar, like the name of the project.
-    private func isCalled(_ window: String, _ name: String, _ bar: Seen) -> Bool {
-        guard let r = window.range(of: name, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) else { return false }
-        let rest = String(window[r.upperBound...])
-        // Only for a title that opens a menu, beside a plain text: "Anna" and "Berg" are two texts, or two of the same kind.
-        func opens(_ s: Seen) -> Bool { ([s] + s.ups).contains { ["AXPopUpButton", "AXMenuButton"].contains($0.facts.role) } }
-        if rest.first?.isWhitespace == true, opens(self), bar.all.contains(where: { $0.facts.role == "AXStaticText" && !opens($0) && $0.facts.names.contains { !words($0).isEmpty && words($0) == words(rest) } }) { return true }
-        return rest.range(of: "^(\\s+[-\u{2013}\u{2014}|\u{B7}\u{2022}(\\[]|\\s*$)", options: .regularExpression) != nil
-    }
-    /// In a wide window the field is narrow and in the middle, and the title stands at the left, beside it. Then it has to be the first text in a bar
-    /// that covers all fields, which a list of chats does not. That is not enough by itself: the window has to be called like this, too.
-    private func leads(_ box: CGRect, over fields: [CGRect]) -> Seen? {
-        ups.first { bar in
-            // One of several tabs is no title: the first one stands there whichever is open.
-            if let mine = ([self] + ups).first(where: { ["AXButton", "AXLink", "AXRadioButton", "AXTab"].contains($0.facts.role) }), bar.all.contains(where: { o in o !== mine && o.facts.role == mine.facts.role && (["AXRadioButton", "AXTab"].contains(o.facts.role) || o.all.contains { $0.facts.role == "AXStaticText" }) }) { return false }
-            guard let b = bar.facts.box, fields.allSatisfy({ b.maxY <= $0.minY && b.minX <= $0.minX && $0.maxX <= b.maxX }) else { return false }
-            return !bar.all.contains { ["AXStaticText", "AXHeading"].contains($0.facts.role) && $0.facts.box.map { $0.minX < box.minX - 1 } ?? false }
-        }
-    }
-    private static let top = 110.0
-
     /// Some editors keep an invisible letter in an empty field and write their hint right before or behind it, as if it were text. A line that
     /// begins or ends with a mention looks the same, so this alone proves nothing.
     var mayBeHint: Bool {

@@ -150,15 +150,14 @@ func chat(open: String = "Anna", _ more: [N] = []) -> (FakeMac, FakeApp, search:
 let write: [[String: Any]] = [["type": "Hello there, this is a longer text 👨‍👩‍👧", "into": "message"], ["press": "Send", "effect": "send", "when": "Anna"]]
 do { let (mac, app, search, text, send) = chat(); works("write and send", job(mac, "Chat", write), send.pressed == 1 && text.facts.value == "Hello there, this is a longer text 👨‍👩‍👧" && search.facts.value == "")
      check("in pieces, each to the field", app.typed.count > 1 && app.typed.allSatisfy { $0.0 === text && $0.1.utf16.count <= 20 }) }
-do { let (mac, _, _, _, send) = chat(open: "Bob"); stops("the wrong chat is open, though the name is in the list", job(mac, "Chat", write), "not proven where this goes"); check("not sent", send.pressed == 0) }
-for (what, more) in [("a list of buttons", N("Button", "Anna").at(10, 60, 200, 40)), ("a sender in a group", N("StaticText", "Anna").at(320, 300, 60, 16)), ("a longer name in the title", N("StaticText", "Anna and Bob").at(320, 70, 120, 16)), ("a name without a place", N("StaticText", "Anna"))] {
-    let (mac, app, _, _, send) = chat(open: "Team", [more]); stops("no proof: \(what)", job(mac, "Chat", write), "not proven where this goes"); check("not sent: \(what)", send.pressed == 0 && app.keys.isEmpty) }
-do { let (mac, _, _, _, send) = chat()
-    stops("send, not said", job(mac, "Chat", [["press": "Send"]]), "effect: send"); stops("send, said to be nothing", job(mac, "Chat", [["press": "Send", "effect": "none"]]), "effect: send")
-    stops("send without a receiver", job(mac, "Chat", [["press": "Send", "effect": "send"]]), "needs when"); stops("send, said to be a purchase", job(mac, "Chat", [["press": "Send", "effect": "buy"]]), "looks like send"); check("never pressed", send.pressed == 0)
+// Send is a button like any other
+for step in [["press": "Send"], ["press": "Send", "effect": "none"], ["press": "Send", "effect": "send"], ["press": "Send", "when": "Anna"], ["press": "Send", "in": "Chat"]] as [[String: Any]] {
+    let (mac, _, _, _, send) = chat(); works("send: \(step.keys.sorted())", job(mac, "Chat", [write[0], step]), send.pressed == 1) }
+do { let (mac, _, _, _, send) = chat(); stops("a when that never comes still counts", job(mac, "Chat", [["press": "Send", "when": "Zoe"]]), "\"Zoe\" is not on the screen"); check("not sent", send.pressed == 0) }
+do { let (mac, _, _, _, _) = chat()
     works("a row by the text in it", job(mac, "Chat", [["press": "Bob"]])) }
 do { let (mac, app, _, _, _) = chat(); let type: [String: Any] = ["type": "Hi", "into": "message"]
-    stops("return sends", job(mac, "Chat", [type, ["key": "return"]]), "may send"); check("no key", app.keys.isEmpty)
+    works("return sends", job(mac, "Chat", [type, ["key": "return"]]), app.keys == [Chord("return")]); app.keys = []
     stops("there is a text already", job(mac, "Chat", [type]), "over: replace or add")
     works("add", job(mac, "Chat", [["type": " you", "into": "message", "over": "add"], ["key": "return", "effect": "send", "when": "Anna"]]), app.keys == [Chord("return")] && app.focus?.facts.value == "Hi you") }
 // The focus is elsewhere
@@ -281,11 +280,10 @@ for (what, step, why) in [("a return sign", ["type": "a\r", "into": "x"], "contr
 do { let (mac, app, _, _, _) = chat(); stops("a bad step stops the job before the first", job(mac, "Chat", [["press": "Bob"], ["type": "a\t", "into": "message"]]), "step 2"); check("nothing began", app.fronted == 0) }
 do { let app = FakeApp("x.big", "Big", N("Window", "Big", (0..<8_100).map { N("Button", "b\($0)") })), t = Date(); stops("a window that is too big", job(FakeMac(app), "Big", [["press": "b1"]]), "too many parts"); app.wins[0].kids.removeLast(200); works("one that is just not", job(FakeMac(app), "Big", [["press": "b1"]])); print(String(format: "own work for 7900 parts: %.2f s", -t.timeIntervalSinceNow)) }
 for name in ["New Post", "New post…", "Post Guidelines", "Order history", "Purchase history", "Post insights", "Post analytics", "Post history"] { check("only opens: \(name)", Rules.judge([name]) == .fine) }
-for name in ["Post status", "Post summary", "Post details", "Post rules", "Purchase summary", "Purchase details", "Order status", "Order summary", "Post", "Create Post", "Post now", "Post new", "New Post Now", "Order", "Place order", "Order now", "Send details", "Delete history", "Remove details", "Post reply", "Payment", "Pay"] { check("still asks: \(name)", Rules.judge([name]) != .fine || ["Payment"].contains(name)) }
-check("one name that sends is enough", Rules.judge(["New Post", "Send"]) != .fine)
-for (hint, fine) in [("submit-button", false), ("submit-new-post", false), ("post-button", false), ("new-post-button", true), ("composer-open", true)] { check("new post, inside: \(hint)", (Rules.judge(["New Post"], hints: [hint]) == .fine) == fine) }
+for name in ["Purchase summary", "Purchase details", "Order status", "Order summary", "Order", "Place order", "Order now", "Delete history", "Remove details", "Payment", "Pay"] { check("still asks: \(name)", Rules.judge([name]) != .fine || ["Payment"].contains(name)) }
+for name in ["Send", "Post", "Create Post", "Publish", "Submit", "Tweet", "Reply", "Forward", "Paper Plane", "Send details"] { check("like any button: \(name)", Rules.judge([name], hints: ["submit-button"]) == .fine) }
 check("a text cannot look like an answer", !short("a\nSTOPPED \"b\"").contains("\n"))
-for (name, want) in [("Send", Rules.Verdict.looks(.send, hard: true)), ("Send money", .looks(.buy, hard: true)), ("Kaufen", .looks(.buy, hard: true)), ("Löschen", .looks(.delete, hard: true)), ("Move to Trash", .looks(.delete, hard: false)), ("Next song", .fine), ("Display", .fine), ("Books", .fine), ("Reply", .unclear("it may do something that cannot be undone"))] { check("judged: \(name)", Rules.judge([name]) == want, "\(Rules.judge([name]))") }
+for (name, want) in [("Send", Rules.Verdict.fine), ("Send money", .looks(.buy, hard: true)), ("Kaufen", .looks(.buy, hard: true)), ("Löschen", .looks(.delete, hard: true)), ("Move to Trash", .looks(.delete, hard: false)), ("Next song", .fine), ("Display", .fine), ("Books", .fine), ("Reply", .fine), ("Share", .unclear("it may do something that cannot be undone"))] { check("judged: \(name)", Rules.judge([name]) == want, "\(Rules.judge([name]))") }
 
 // MCP
 do {

@@ -18,6 +18,7 @@ final class Act {
     var typedOn = Left([])          // the page before the last typing. Under open suggestions, some hide all the rest
     private var end = 0.0
     var collected: [String] = []    // what the lists had, for the answer
+    var sent = false                // a job that sends is not kept as a way
     var began = false               // the present step has done something already
     var patient = 0                 // how much time the app gets for an answer while this one waits
     var parts = 0                   // so many pieces of a text were sent
@@ -127,6 +128,11 @@ final class Act {
     /// What cannot be taken back does not happen while the user says something: it may be about just that.
     private func hold(_ step: Job.Step) throws {
         guard let effect = step.effect, effect != .none else { return }  // most steps say nothing about it
+        try hearOut()
+    }
+    /// Sending says it by itself: it is known by the name of the button, or because return is pressed in a message.
+    func sends(_ names: [String]) throws { if Rules.sends(names) { sent = true; try hearOut() } }
+    func hearOut() throws {
         let last = mac.now + Self.hearsOut
         while Options.isTalkedTo(), mac.now < last { try goOn(); mac.sleep(0.1) }
         try goOn()
@@ -171,10 +177,13 @@ final class Act {
         let fit = fit(name)
         func find() throws -> (Find.Hit, Seen) {
             var found: (Find.Hit, Seen)?
-            let only = step.effect == .send ? 1 : Int.max  // the window in which it was proven where it goes
+            // Send often comes only once something is written. Until then another window may have one, or something may only begin like it.
+            let from = mac.now, isSend: Bool = { if case .press = step.move { return typedIn != nil && Rules.sends([name]) }; return false }()
             _ = try until(most: fit == nil ? Self.patience : 1) {
-                for tree in try self.trees().prefix(only) {
-                    guard let h = try fit != nil ? self.numbered(fit!, name, tree) : look(tree, step.inside) else { continue }
+                let all = try self.trees(), waits = isSend && self.mac.now - from < 2
+                let own = waits ? all.filter { $0.all.contains { $0.node.isSame(self.typedIn!) } } : []
+                for tree in own.isEmpty ? all : own {
+                    guard let h = try fit != nil ? self.numbered(fit!, name, tree) : look(tree, step.inside), !waits || h.exact else { continue }
                     found = (h, tree); return true
                 }
                 return false
@@ -212,15 +221,15 @@ final class Act {
         switch step.move { case .menu where step.when == nil, .window, .icon: break; default: try open() }
         try passesTerminal(step.move)
         var isProven = false
-        if let when = step.when, step.effect != .send, let old = searched {
+        if let when = step.when, !step.goesElsewhere, let old = searched {
             isProven = try arrived(when, old)
             guard isProven else { throw Stop(why: "the page with \"\(short(when))\" did not come after the search") }
         }
         // Until something is used, everything is about the page that comes.
         defer { switch step.move { case .press, .pressAt, .set, .right, .drag, .type: searched = nil; default: break } }
         // Where something is dragged into another app, that one has to say where it goes.
-        if let when = step.when, !isProven, !step.goesElsewhere, !(try until { try self.proves(when, step.effect) }) {
-            throw Stop(why: "\"\(short(when))\" is not on the screen" + (step.effect == .send ? " as the title of the open chat, so it is not proven where this goes" : ""))
+        if let when = step.when, !isProven, !step.goesElsewhere, !(try until { try self.trees().contains { $0.shows(when) } }) {
+            throw Stop(why: "\"\(short(when))\" is not on the screen")
         }
         switch step.move {
         case .menu(let path): try menu(path, step)
@@ -260,9 +269,6 @@ final class Act {
         guard try app.windows().isEmpty else { return }
         try front()
         guard try until(most: app.isNew ? 15 : 2, { try !self.app.windows().isEmpty }) else { throw Stop(why: "the app has no window") }
-    }
-    private func proves(_ when: String, _ effect: Effect?) throws -> Bool {
-        effect == .send ? try trees().first?.isTitled(when) ?? false : try trees().contains { $0.shows(when) }
     }
 
     private func press(_ name: String, _ how: How?, _ times: Int, _ step: Job.Step) throws {
@@ -311,7 +317,8 @@ final class Act {
         if Rules.saysYes(names), let part = dialog ?? target.part, part.asksPermission, !part.all.flatMap(\.facts.names).contains(where: { $0.lowercased().contains("cookie") }) { throw Stop(why: Self.permission) }
         let verdict = Self.verdict(target, names)
         if let no = Rules.objection(verdict, step.effect) { throw Stop(why: "\"\(short(name))\": \(no)") }
-        if verdict != .fine || (step.effect ?? .none) != .none, !exact { throw Stop(why: "for something like this, the whole name is needed: \"\(short(name))\"") }
+        if verdict != .fine || step.effect == .buy || step.effect == .delete, !exact { throw Stop(why: "for something like this, the whole name is needed: \"\(short(name))\"") }
+        try sends(names)
     }
     static func verdict(_ target: Seen, _ names: [String]) -> Rules.Verdict {
         // The name of a file is a field, and content.
@@ -356,6 +363,7 @@ final class Act {
             // "Hidden Layers" below "Delete" deletes them.
             if verdict == .fine, n > 1, case .looks(let effect, _)? = path[1..<n].map({ Rules.judge([$0]) }).first(where: { if case .looks(let e, _) = $0 { return e != .buy }; return false }) { verdict = .looks(effect, hard: false) }
             if let no = Rules.objection(verdict, step.effect) { throw Stop(why: "\"\(short(name))\": \(no)") }
+            try sends(facts.names)
             let count = mac.copies()
             try push(node, facts)
             try copied(since: count, by: [name])

@@ -1,39 +1,28 @@
 import Foundation
 
-/// The title beside the field, as in wide windows of apps with a narrow field in the middle, and a hint that is told as text.
+/// A new chat, which has no title yet, and a hint that is told as text.
 func titleTests() {
-    let long = "Plan the summer party", steps: [[String: Any]] = [["type": "Hello", "into": "Prompt"], ["press": "Send", "effect": "send", "when": long]]
-    /// A window of 2,000 points: a list at the left, a bar over the chat, the field in the middle.
-    func wide(window: String = "Plan the summer party - Notes", title: String? = "Plan the summer party", bar: (Double, Double) = (400, 1600), first: [N] = [], tabs: [N] = [], list: Double = 150, _ more: [N] = []) -> (FakeMac, FakeApp, N) {
-        let send = N("Button", "Send").at(1500, 920, 30, 30), row = N("Link", "Plan the summer party").at(20, list, 300, 30)
-        let head = N("Group", nil, first + (title.map { [N("PopUpButton", $0, [N("StaticText", $0).at(430, 50, 180, 16)]).at(424, 48, 200, 24)] } ?? []) + [N("StaticText", "work").at(700, 50, 60, 16)]).at(bar.0, 41, bar.1, 40)
-        let app = FakeApp("x.w", "Wide", N("Window", window, [N("WebArea", window, [N("Group", nil, tabs).at(200, 0, 1790, 40), N("Group", "Sessions", [row]).at(0, 41, 390, 950), N("Group", nil, [head, N("TextArea", "Prompt").at(900, 920, 580, 24), send] + more).at(400, 41, 1600, 950)]).at(0, 0, 2000, 1000)]).at(0, 0, 2000, 1000))
+    /// The Claude app with a new session: a list at the left, and nothing that says where it goes.
+    func new() -> (FakeMac, FakeApp, N) {
+        let send = N("Button", "Send").at(1500, 920, 30, 30), list = ["shop", "notes"].map { N("Button", "New session in \($0)") }
+        let app = FakeApp("com.anthropic.claudefordesktop", "Claude", N("Window", "Claude", [N("WebArea", nil, [N("Group", "Sessions", list), N("Group", "Primary pane", [N("Heading", "What\u{2019}s up next?"), N("TextArea", "Prompt").at(900, 920, 580, 24), send])])]).at(0, 0, 2000, 1000))
         return (FakeMac(app), app, send)
     }
-    func sent(_ what: String, _ x: (FakeMac, FakeApp, N)) { works(what, job(x.0, "Wide", steps), x.2.pressed == 1) }
-    func not(_ what: String, _ x: (FakeMac, FakeApp, N)) { stops(what, job(x.0, "Wide", steps), "not proven where this goes"); check("not sent: \(what)", x.2.pressed == 0) }
-    sent("a title at the left of a wide window", wide())
-    sent("the window has only that name", wide(window: long))
-    sent("the project stands beside it, in the bar and in the name of the window", wide(window: "Plan the summer party work"))
-    do {  // "Anna" and "Berg" as two texts side by side are one name, and somebody else
-        let send = N("Button", "Send").at(1500, 920, 30, 30), head = N("Group", nil, [N("Heading", "Anna").at(424, 48, 60, 24), N("StaticText", "Berg").at(490, 48, 60, 24)]).at(400, 41, 1600, 40)
-        let m = FakeMac(FakeApp("x.w", "Wide", N("Window", "Anna Berg", [N("WebArea", nil, [N("Group", nil, [head, N("TextArea", "Prompt").at(900, 920, 580, 24), send]).at(400, 41, 1600, 950)])]).at(0, 0, 2000, 1000)))
-        stops("two texts side by side are one name", job(m, "Wide", [["type": "Hello", "into": "Prompt"], ["press": "Send", "effect": "send", "when": "Anna"]]), "not proven where this goes"); check("not sent to Anna Berg", send.pressed == 0)
+    let hello: [String: Any] = ["type": "Hello", "into": "Prompt"]
+    for last in [["press": "Send"], ["press": "Send", "in": "Primary pane", "effect": "send"], ["press": "Send", "in": "Primary pane", "effect": "send", "when": "New session"]] as [[String: Any]] {
+        let (m, _, send) = new(); works("the first message of a new chat: \(last.keys.sorted())", job(m, "Claude", [hello, last]), send.pressed == 1) }
+    for last in [["key": "return"], ["key": "return", "effect": "send"], ["key": "return", "in": "Prompt", "effect": "send", "when": "What's up next?"]] as [[String: Any]] {
+        let (m, a, _) = new(); works("and with return: \(last.keys.sorted())", job(m, "Claude", [hello, last]), a.keys == [Chord("return")]) }
+
+    // Send often comes only after something is written
+    func late(_ kids: [N], other: [N] = []) -> (FakeMac, FakeApp, N) {
+        let send = N("Button", "Send"), text = N("TextArea", "Message"), a = FakeApp("x.c", "Chat", N("Window", "Anna", [text] + kids), N("Window", "Bob", other)), m = FakeMac(a); var isLate = false; text.takesInsert = false
+        a.onType = { _ in if !isLate { isLate = true; m.after(0.8) { a.wins.first { $0.facts.names == ["Anna"] }!.add(send) } } }; return (m, a, send)
     }
-    for (name, title) in [("Plan the summer party again", long), ("Plan the summer party and Budget - Notes", long)] { not("a longer name of the window: \(name)", wide(window: name, title: title)) }
-    not("the first of two tabs, while the name of the window is late", wide(title: "Budget", tabs: [N("Button", "\(long) Close tab", [N("StaticText", long).at(210, 10, 150, 16)]).at(205, 6, 170, 28), N("Button", "Budget Close tab", [N("StaticText", "Budget").at(400, 10, 150, 16)]).at(395, 6, 170, 28)]))
-    not("another chat is open, and it is only in the list", wide(window: "Budget - Notes", title: "Budget"))
-    not("the list begins at the top", wide(window: "Budget - Notes", title: "Budget", list: 45))
-    not("the window has another name", wide(window: "Budget - Notes"))
-    not("the name stands in the middle of the name of the window", wide(window: "Notes: Plan the summer party"))
-    not("the window has a longer word", wide(window: "Plan the summer partying"))
-    not("nothing in the bar", wide(title: nil))
-    not("a longer title", wide(title: "Plan the summer party again"))
-    not("another text comes first in the bar", wide(first: [N("StaticText", "Budget").at(405, 50, 15, 16)]))
-    not("a bar beside the field", wide(bar: (400, 450)))
-    not("a second field that the bar does not cover", wide([N("TextArea", "Message").at(1990, 920, 200, 24)]))
-    not("a tab of another chat", wide(window: "Budget - Notes", title: "Budget", tabs: [N("Button", "Plan the summer party Close tab", [N("StaticText", long).at(210, 10, 150, 16)]).at(205, 6, 170, 28)]))
-    do { let (m, a, send) = wide(); works("return sends there too", job(m, "Wide", [steps[0], ["key": "return", "effect": "send", "when": long]]), a.keys == [Chord("return")] && send.pressed == 0) }
+    let anna: [[String: Any]] = [["type": "Hello", "into": "Message"], ["press": "Send"]]
+    do { let bob = N("Button", "Send"), (m, _, send) = late([], other: [bob]); works("the Send of the window that was written in", job(m, "Chat", anna), send.pressed == 1 && bob.pressed == 0) }
+    do { let odd = N("Button", "Send feedback"), (m, _, send) = late([odd]); works("not one that only begins like it", job(m, "Chat", anna), send.pressed == 1 && odd.pressed == 0) }
+    do { let b = N("Button", "Send message"), m = FakeMac(FakeApp("x.c", "Chat", N("Window", "Anna", [N("TextArea", "Message"), b]))); works("but a longer name is found", job(m, "Chat", anna), b.pressed == 1) }
 
     // "Tip: ..." in an empty field: an invisible letter, and the hint right behind it
     let tip = "\u{FEFF}Tip: Hide the sidebar", text = "A text of more than twenty letters, for sure"

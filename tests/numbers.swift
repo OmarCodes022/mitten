@@ -51,15 +51,16 @@ func numberTests() {
     // In Finder the name is the text of a field
     do { let bin = N("TextField", nil, value: "Trash").at(10, 60, 50, 20), file = N("TextField", nil, value: "one.txt").at(10, 20, 50, 20), (m, a) = one([N("List", "Files", [file, bin])]), k = Memory(); let r = call(m, k, ["press": "Trash", "in": "Desktop"]); check("a label that sounds like deleting gets no number", r.failed && !r.text.contains("#1 "), r.text); let d = call(m, k, ["drag": "one.txt", "to": "#1"]); check("and nothing is dropped there", d.failed && a.drags.isEmpty, d.text) }
 
-    // Sending, buying and deleting: a number is never enough, with the effect or without
-    for (name, effect) in [("Delete", "delete"), ("Buy now", "buy"), ("Send", "send")] {
+    // Buying and deleting: a number is never enough, with the effect or without
+    for (name, effect) in [("Delete", "delete"), ("Buy now", "buy")] {
         for with in [true, false] {
             let all = ["Abba", "Queen"].map { N("Row", nil, [N("StaticText", $0), N("Button", name)]) }, (m, _) = one([N("Heading", "Queen")] + all), k = Memory()
-            var step: [String: Any] = ["press": name]; if with { step["effect"] = effect; if effect == "send" { step["when"] = "Z" } }
+            var step: [String: Any] = ["press": name]; if with { step["effect"] = effect }
             let first = call(m, k, step); check("\(name) gets no numbers", first.failed && !first.text.contains("#1"), first.text)
             step["press"] = "#2"; let r = call(m, k, step); check("\(name) by number, effect \(with)", r.failed && pressed(all) == [0, 0], r.text)
         }
     }
+    do { let all = ["Abba", "Queen"].map { N("Row", nil, [N("StaticText", $0), N("Button", "Send")]) }, (m, _) = one([N("Heading", "Queen")] + all), k = Memory(); _ = call(m, k, ["press": "Send"]); works("one of two Send, by number", call(m, k, ["press": "#2"]), pressed(all) == [0, 1]) }
     do { let (m, _, all, _) = rows(), k = Memory(); _ = call(m, k, ["press": "Play"]); let r = call(m, k, ["press": "#2", "effect": "delete"]); check("nor with an effect that comes later", r.failed && pressed(all) == [0, 0, 0], r.text) }
     do { let name = "Book Club, 4 Members", a = N("Button", name), b = N("Link", name), (m, _) = one([N("Group", name + " Book", [a]), N("Group", name + " Book 4", [b])]), k = Memory(), r = call(m, k, ["press": name, "effect": "none"])
         check("sounds like buying: no numbers either", r.failed && !r.text.contains("#1"), r.text); works("but its name and place", call(m, k, ["press": name, "in": name + " Book 4", "effect": "none"]), b.pressed == 1 && a.pressed == 0) }
