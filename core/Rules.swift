@@ -63,7 +63,7 @@ enum Rules {
     static func raises(_ names: [String]) -> Bool { names.map(words).contains { w in ["edit automatically", "auto accept edits"].map(words).contains { w.place(of: $0) == 0 } } }
     static let mode = "this decides how much Claude may do without asking. Only the user changes that"
 
-    private static let terminals = ["com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.", "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm", "co.zeit.hyper"]
+    private static let terminals = ["com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.", "net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm", "com.cmuxterm.", "co.zeit.hyper"]
     static func isTerminal(_ app: Program) -> Bool { terminals.contains { app.id.lowercased().hasPrefix($0) } }
     static func isTerminal(_ app: Program, _ f: Facts) -> Bool { isTerminal(app) || f.names.flatMap(words).contains { ["terminal", "console", "shell"].contains($0) } }
     private static let questions = ["do you want to", "yes, and don", "yes, allow", "esc to cancel", "password:", "passphrase", "password for", "(yes/no"]
@@ -86,9 +86,9 @@ enum Rules {
         names.map(words).contains { w in !isPerson(w) && (w.prefix(3).contains(where: allow.contains) || w.count <= 8 && last.contains(w.last ?? "") || w.count <= 3 && w.contains { x in inside.contains { x.contains($0) } && !x.contains { "证証證".contains($0) } }) || bypass.contains { w.place(of: $0) != nil } }
     }
 
-    /// OK, Continue and the like: what they answer stands next to them. "Add" and "Enable" say it themselves.
+    /// OK, Continue, Submit and the like: what they answer stands next to them. "Add" and "Enable" say it themselves.
     static func saysYes(_ names: [String]) -> Bool { names.map(words).contains { w in w.count <= 2 && further.contains(w.first ?? "") } }
-    private static let further = Set("ok yes continue proceed confirm accept agree oui continuer accepter ja weiter akzeptieren si continuar aceptar continua accetta sim aceitar doorgaan accepteren".split(separator: " ").map(String.init))
+    private static let further = Set("ok yes continue proceed confirm accept agree submit soumettre oui continuer accepter ja weiter akzeptieren si continuar aceptar continua accetta sim aceitar doorgaan accepteren".split(separator: " ").map(String.init))
 
     private static let no = list("deny,block,decline,refuse,reject,not now,ablehnen,verweigern,blockieren,refuser,bloquer,denegar,rechazar,bloquear,rifiuta,nega,blocca,weigeren,blokkeren")
     /// A no is an answer as well, where somebody asks.
@@ -110,20 +110,20 @@ enum Rules {
     private static let risky: [(Effect, [[String]])] = [
         (.buy, list("buy,purchase,pay,order,checkout,check out,place order,place your order,donate,bid,send money,transfer,sell,trade,deposit,withdraw,acheter,payer,commander,passer la commande,regler,virement,vendre,kaufen,bezahlen,zahlen,bestellen,uberweisen,verkaufen,comprar,pagar,vender,acquista,compra,paga,ordina,kopen,betalen,bestellen,bestel,passer commande,valider la commande,realizar pedido,finalizar pedido,afrekenen,kup,zapłać,zamow,zamów,satin al,satın al,kop nu,koupit,купить,оплатить,购买,購入,구매,شراء")),
         (.delete, list("delete,remove,erase,trash,bin,discard,dont save,empty,wipe,uninstall,supprimer,effacer,retirer,corbeille,vider,ne pas enregistrer,desinstaller,loschen,entfernen,papierkorb,verwerfen,leeren,nicht sichern,nicht speichern,eliminar,borrar,papelera,vaciar,descartar,no guardar,elimina,cancella,svuota,cestino,non salvare,verwijderen,wissen,prullenmand,niet bewaren,excluir,apagar,lixeira,remover,rimuovi,suprimir,enlever,usun,usunac,ta bort,radera,slet,slett,poista,smazat,odstranit,удалить,删除,刪除,削除,삭제,حذف")),
-        (.send, list("send,submit,post,publish,tweet,broadcast,envoyer,publier,poster,soumettre,senden,absenden,veroffentlichen,posten,enviar,publicar,invia,inviare,pubblica,verzenden,versturen,stuur,plaatsen,abschicken,wyslij,opublikuj,gonder,skicka,odeslat,laheta,отправить,发送,發送,傳送,送信,전송,إرسال")),
     ]
-    private static let unclear = list("confirm,confirmer,bestatigen,confirmar,conferma,bevestigen,accept,agree,accepter,akzeptieren,aceptar,accetta,reply,reply all,repondre,antworten,responder,rispondi,forward,share,invite,call,appeler,anrufen,llamar,follow,subscribe,sabonner,abonnieren,reset,replace,remplacer,overwrite,sign out,log out,deconnexion,block,report,merge,get,install,installer,book,reserve,reserver,sign")
+    private static let unclear = list("confirm,confirmer,bestatigen,confirmar,conferma,bevestigen,accept,agree,accepter,akzeptieren,aceptar,accetta,share,invite,call,appeler,anrufen,llamar,follow,subscribe,sabonner,abonnieren,reset,replace,remplacer,overwrite,sign out,log out,deconnexion,block,report,merge,get,install,installer,book,reserve,reserver,sign")
     /// Empties a search, or something larger.
     private static let clear = list("clear,effacer tout,leeren"), small = list("clear,clear search,clear text,clear field,clear input,clear query,clear selection")
     private static let signIn = list("sign in,log in,login")  // to sign something is something else
     private static let goOn = Set(["ok", "yes", "continue", "proceed", "next", "done", "confirm", "oui", "continuer", "valider", "suivant", "confirmer", "ja", "weiter", "fortfahren", "si", "continuar", "continua", "doorgaan", "sim"])
     private static func list(_ s: String) -> [[String]] { s.split(separator: ",").map { words(String($0)) } }
 
-    /// "New Post" opens an empty one, and "Order history" is something to read. Only these exact pairs: "Create post" may be the last button,
-    /// and in "Post status" or "Purchase summary" the first word may be the verb.
-    private static let onlyOpens = Set(["new post", "post history", "post guidelines", "post insights", "post analytics", "order history", "purchase history"].map(words))
-    /// The inner name of such a button may say the same, like new-post-button. What else is in it counts.
-    private static func withoutNewPost(_ w: [String]) -> [String] { w.place(of: ["new", "post"]).map { Array(w[..<$0] + w[($0 + 2)...]) } ?? w }
+    /// A button like any other. Only two things need to know it: nothing is sent while the user talks, and no such job is kept as a way.
+    private static let send = list("send,submit,post,publish,tweet,broadcast,envoyer,publier,poster,soumettre,senden,absenden,veroffentlichen,posten,enviar,publicar,invia,inviare,pubblica,verzenden,versturen,stuur,plaatsen,abschicken,wyslij,opublikuj,gonder,skicka,odeslat,laheta,отправить,发送,發送,傳送,送信,전송,إرسال")
+    static func sends(_ names: [String]) -> Bool { names.map(words).contains { w in send.contains { w.place(of: $0) != nil } } }
+
+    /// These are something to read. Only these exact pairs: in "Purchase summary" the first word may be the verb.
+    private static let onlyOpens = Set(["order history", "purchase history"].map(words))
 
     enum Verdict: Equatable { case fine, unclear(String), looks(Effect, hard: Bool) }
 
@@ -150,20 +150,18 @@ enum Rules {
         if saysYes(names) { for (effect, phrases) in risky where asked.map(words).contains(where: { w in phrases.contains { w.place(of: $0) != nil } }) { return .looks(effect, hard: true) } }
         if all.contains(where: { w in !small.contains(w) && clear.contains { w.place(of: $0) == 0 } }) { return .unclear("it may empty more than a field") }
         if all.contains(where: { w in !signIn.contains(w) && unclear.contains { w.place(of: $0).map { $0 < 2 } ?? false } }) { return .unclear("it may do something that cannot be undone") }
-        let hidden = hints.map(hintWords).map { risks.isEmpty ? withoutNewPost($0) : $0 }
+        let hidden = hints.map(hintWords)
         for (effect, phrases) in risky where hidden.contains(where: { w in phrases.contains { w.place(of: $0) != nil } }) { return .unclear("inside the app it is called \(effect.rawValue)") }
-        if (all + hidden).contains(where: { w in plane.contains { w.place(of: $0) != nil } }) { return .looks(.send, hard: false) }
-        if isForeign(names.joined()) { return .unclear("its name is in a script this tool cannot judge") }
+        if isForeign(names.joined()), !sends(names) { return .unclear("its name is in a script this tool cannot judge") }
         return .fine
     }
 
-    private static let plane = list("paperplane,paper plane")  // what apps without a word for it call the picture
     private static func isForeign(_ text: String) -> Bool { text.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x24F && !(0x1E00...0x1EFF).contains($0.value) } }
     /// A button that is called "$4.99" buys.
     private static func isPrice(_ name: String) -> Bool { name.contains(where: \.isCurrencySymbol) && name.contains(where: \.isNumber) && !name.contains(where: \.isLetter) }
     private static let yes = Set("ok yes confirm accept agree ja akzeptieren bestatigen oui accepter confirmer valider si aceptar confirmar accetta conferma sim aceitar accepteren bevestigen".split(separator: " ").map(String.init))
     private static func answers(_ names: [String]) -> Bool { names.map(words).contains { $0.count <= 5 && yes.contains($0.first ?? "") } }
-    /// "Delete 3 files?" and "Do you want to send it?" ask for just that. "Any questions about your order?" does not.
+    /// "Delete 3 files?" and "Do you want to buy it?" ask for just that. "Any questions about your order?" does not.
     static func isQuestion(_ text: String) -> Bool {
         guard text.contains(where: { "?？؟".contains($0) }) else { return false }
         let w = words(text), begins = risky.contains { $0.1.contains { w.place(of: $0) == 0 } }
