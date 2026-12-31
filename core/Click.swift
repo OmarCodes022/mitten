@@ -47,7 +47,6 @@ extension Act {
         }
         if windows.first?.isBlind == true { try asksNoPainted() }
         guard let (inner, tree) = hit else { throw Stop(why: "what lies at \(at) cannot be told") }
-        if step.effect == .send, tree !== windows.first { throw Stop(why: "this is not the window in which it is proven where it goes") }
         let own = inner.node.isSame(under) ? inner : try Seen.read(under) ?? inner  // it may be new, and not in what was read
         if own !== inner, own.asksPermission || Rules.answersPermission(own.names) { throw Stop(why: Self.permission) }
         let around = own === inner ? [inner] + inner.ups.prefix(4) : [own, inner] + inner.ups.prefix(3)

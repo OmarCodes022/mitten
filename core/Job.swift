@@ -141,7 +141,6 @@ struct Job {
         let extra = try text("action", s)
         if extra != nil, s["press"] == nil || how != nil { throw Stop(why: "action belongs to press, without how") }
         let effect = try choice("effect", s, Effect.init), over = try choice("over", s, Over.init), when = try text("when", s)
-        if effect == .send, when == nil { throw Stop(why: "effect send needs when: a text on the screen that proves where it goes, like the name of the open chat") }
         return Step(move: move, effect: effect, when: when, inside: try text("in", s), over: over, app: try text("app", s), extra: extra)
     }
 
