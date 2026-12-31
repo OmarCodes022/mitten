@@ -101,11 +101,12 @@
   <section class="wide" style="padding-top:0">
     <h2>You say it. The model writes the call.</h2>
     <ul class="jobs">
-      <li><div><h3>“Tell Anna I’m ten minutes late.”</h3><p>It sends only when Anna’s name stands at the top of the open chat.</p></div>
+      <li><div><h3>“Tell Anna I’m ten minutes late.”</h3><p>It opens the chat, writes, and presses Send.</p></div>
         <div><pre tabindex="0">{ "app": "Chatter", "steps": [
-  { "type": "I'm ten minutes late", "into": "Message" },
-  { "press": "Send", "when": "Anna", "effect": "send" }
-] }</pre><p class="back">With another chat open: STOPPED at step 2 of 2 (press "Send"): "Anna" is not on the screen as the title of the open chat, so it is not proven where this goes.</p></div></li>
+  { "press": "Anna", "in": "Chats" },
+  { "type": "I'm ten minutes late", "into": "Message", "when": "Anna" },
+  { "press": "Send" }
+] }</pre><p class="back">Done: 3 steps. Not checked, because there was no done_when.</p></div></li>
       <li><div><h3>“Notes on the left, the budget on the right.”</h3><p>Two apps, one call.</p></div>
         <div><pre tabindex="0">{ "app": "Jotter", "steps": [
   { "window": "left" },
@@ -148,7 +149,7 @@
       <h2>Good to know</h2>
       <ul>
         <li>What a window shows goes to your model, when it asks for it or when a job stops. Mitten itself sends nothing anywhere.
-        <li>What looks like sending, buying or deleting needs the model’s word. If you want to say yes yourself, <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#say-yes-yourself">your client can ask you</a>.
+        <li>What looks like buying or deleting needs the model’s word. If you want to say yes yourself, <a href="https://github.com/OmarCodes022/mitten/blob/main/docs/safety.md#say-yes-yourself">your client can ask you</a>.
         <li>Tested with Claude Code on macOS 27, in ten apps from Chrome to Slack.
       </ul>
     </div>

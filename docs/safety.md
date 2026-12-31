@@ -28,7 +28,9 @@ They are recognised by names, in several languages. [The exact list](behavior.md
 
 ## Sending, buying, deleting
 
-For these, the model has to say in the same call what it wants: `effect: send`, `buy` or `delete`. To send, the exact name also has to stand at the top of the open chat. So a message does not go to the wrong person because another chat was open.
+To buy or delete, the model has to say in the same call that it wants that: `effect: buy` or `delete`.
+
+Send is a button like any other. The message goes to the chat that is open, and it is up to the model to open the right one.
 
 **You are not asked.** The word comes from the model. It prevents mistakes, and does not stop a model that was talked into something, for example by a text on a page.
 
