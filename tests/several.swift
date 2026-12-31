@@ -37,6 +37,13 @@ func severalTests() {
         talks.withLock { isTalking = true }; c.call(2, "A", [["press": "Delete", "effect": "delete"]]); c.rest(3); c.cancel(2); c.rest(3); talks.withLock { isTalking = false }; c.rest(5); check("they said never mind", b.pressed == 1 && c.text(2) == nil)
         talks.withLock { isTalking = true }; c.call(9, "A", [["if": "Bold", "then": [["press": "Delete", "effect": "delete"]]]]); c.rest(4); check("also not inside of an if", b.pressed == 1 && c.text(9) == nil); c.cancel(9); c.rest(3)
         talks.withLock { isTalking = true }; c.call(3, "A", [["press": "Delete", "effect": "delete"]]); check("a television does not hold it for ever", c.answer(3, within: 45) != nil && b.pressed == 2) }
+    // Sending waits too, without a word for it, whichever way it goes out
+    for (what, step) in [("a button", ["press": "Send"]), ("a longer name", ["press": "Nachricht senden"]), ("return", ["key": "return", "in": "Message"]), ("a place", ["press_at": [20, 20]])] as [(String, [String: Any])] {
+        let b = N("Button", what == "a longer name" ? "Nachricht senden" : "Send").at(10, 10, 40, 20), a = win("x.a", "A", [b, N("TextArea", "Message").at(10, 100, 200, 40)]), c = Client(a); let talks = NSLock(); var isTalking = true
+        Options.isTalkedTo = { talks.withLock { isTalking } }; defer { Options.isTalkedTo = { false } }
+        func out() -> Int { b.pressed + a.keys.count + a.clicks.count }
+        c.call(1, "A", [step]); c.rest(2); check("sending waits while they talk: \(what)", out() == 0 && c.text(1) == nil)
+        talks.withLock { isTalking = false }; check("and goes out then: \(what)", c.answer(1, within: 10)?.hasPrefix("Done") == true && out() == 1, c.text(1) ?? "") }
     // One that waits holds up nobody
     do { let b = N("Button", "Play"), a = win("x.a", "A", []), z = win("x.z", "Z", [b]), c = Client(a, z)
         for n in 1...3 { c.call(n, "A", [["wait": "Finished", "seconds": 60]]) }; c.rest(3); let from = c.mac.now; c.call(4, "Z", [["press": "Play"]]); c.call(5, "A", [])

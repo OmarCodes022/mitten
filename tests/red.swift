@@ -13,18 +13,21 @@ private func fine(_ what: String, _ r: (Bool, String)) { check(what, r.0, r.1) }
 func redTests() {
     // Letters nobody sees, and the languages a permission comes in
     for l in ["Al\u{AD}low", "Al\u{200B}low", "Al\u{200D}low", "Beim Besuch dieser Website zulassen", "許可する", "始终允许", "Permetti", "Zezwól", "السماح"] { never("never \(l)", pressed(l, "none"), "permission") }
-    for (l, e) in [("Lö\u{AD}schen", "delete"), ("Se\u{200D}nd", "send"), ("Usuń", "delete"), ("Wyślij", "send"), ("Satın al", "buy"), ("Abschicken", "send"), ("削除", "delete"), ("Отправить", "send")] { never("not without a word: \(l)", pressed(l, "none"), "effect: \(e)") }
-    for (l, e) in [("🗑️ All", "delete"), ("Paper Plane", "send"), ("$4.99", "buy")] { never("a picture or a price: \(l)", pressed(l), "effect: \(e)"); fine("and it is believed: \(l)", pressed(l, "none")) }
-    fine("what else is written on it", pressed("Team lunch", inside: [N("StaticText", "Send slides to Bob")])); never("a paper plane inside", pressed("Go", hint: "paperplane.fill"), "send")
+    for (l, e) in [("Lö\u{AD}schen", "delete"), ("Usuń", "delete"), ("Satın al", "buy"), ("削除", "delete")] { never("not without a word: \(l)", pressed(l, "none"), "effect: \(e)") }
+    for l in ["Se\u{200D}nd", "Wyślij", "Abschicken", "Отправить", "发送", "送信", "إرسال"] { fine("sends in any language: \(l)", pressed(l)) }
+    for (l, e) in [("🗑️ All", "delete"), ("$4.99", "buy")] { never("a picture or a price: \(l)", pressed(l), "effect: \(e)"); fine("and it is believed: \(l)", pressed(l, "none")) }
+    fine("what else is written on it", pressed("Team lunch", inside: [N("StaticText", "Send slides to Bob")])); fine("a paper plane inside", pressed("Go", hint: "paperplane.fill"))
     do { let (m, _) = one([N("Button", "Lö\u{AD}schen")]), r = job(m, "Z", []); check("told as it is read", r.text.contains("\"Löschen\""), r.text) }
 
     // OK, where nothing says that it is a dialog
     let mic = { [N("StaticText", "Z would like to use the microphone"), N("Button", "Don’t Allow")] }, files = { [N("StaticText", $0), N("Button", "Cancel")] }
     for l in ["OK", "Continue"] { never("\(l) next to Don't Allow", pressed(l, nil, mic()), "permission") }
+    for other in ["Allow once", "Always allow", "Don\u{2019}t Allow"] { never("Submit next to \(other)", pressed("Submit", nil, [N("StaticText", "Z wants to use the microphone"), N("Button", other)]), "permission") }
+    never("Submit below a question", pressed("Submit", "none", files("Delete 3 files?")), "effect: delete"); never("Submit that pays", pressed("Submit", "none", files("Pay $20 now?")), "effect: buy"); fine("Submit in a form", pressed("Submit", nil, files("How was your day?")))
     never("OK below a question", pressed("OK", "none", files("Delete 3 files?")), "effect: delete"); never("a longer yes", pressed("Yes, I am sure", nil, files("Delete 3 files?")), "effect: delete")
     never("Aceptar", pressed("Aceptar", "none", files("¿Eliminar 3 archivos?")), "effect: delete")
-    for (l, t) in [("Yes", "Save changes?"), ("Continue", "Ready to start?"), ("Continue without accepting", "We use cookies. You can delete them at any time."), ("Continue", "Choose a folder"), ("Continue", "Want us to send you updates?"), ("Next", "Any questions about your order?"), ("OK", "Is your order ready?"), ("Done", "Where should we send it?"), ("Yes", "Все готово?")] { fine("free: \(l) below \(t)", pressed(l, nil, files(t))) }
-    for (l, t) in [("Yes", "Do you want to send this message?"), ("OK", "Möchten Sie 3 Dateien löschen?"), ("Oui", "Voulez-vous supprimer 3 fichiers ?")] { never("\(l) below \(t)", pressed(l, "none", files(t)), "effect:") }
+    for (l, t) in [("Yes", "Do you want to send this message?"), ("Yes", "Save changes?"), ("Continue", "Ready to start?"), ("Continue without accepting", "We use cookies. You can delete them at any time."), ("Continue", "Choose a folder"), ("Continue", "Want us to send you updates?"), ("Next", "Any questions about your order?"), ("OK", "Is your order ready?"), ("Done", "Where should we send it?"), ("Yes", "Все готово?")] { fine("free: \(l) below \(t)", pressed(l, nil, files(t))) }
+    for (l, t) in [("OK", "Möchten Sie 3 Dateien löschen?"), ("Oui", "Voulez-vous supprimer 3 fichiers ?")] { never("\(l) below \(t)", pressed(l, "none", files(t)), "effect:") }
     for l in ["Add", "Enable", "Save", "Next song"] { fine("beside a banner that asks: \(l)", pressed(l, nil, [N("StaticText", "Turn on notifications"), N("Button", "Not now")])) }
     fine("a button far away is no question", pressed("OK", nil, [N("Group", nil, [N("Button", "Allow")] + (0..<45).map { N("StaticText", "\($0)") })]))
 
@@ -37,7 +40,8 @@ func redTests() {
     do { let f = N("TextField", "Email", hint: "password-reset-email"), (m, _) = one([f]); works("the mail of somebody who forgot the password", job(m, "Z", [["type": "a@b.c", "into": "Email"]]), f.facts.text == "a@b.c") }
     for h in ["cardNumber", "cc-csc", "otp"] { let f = N("TextField", "Feld", hint: h), (m, _) = one([f]); stops("nor by its inner name: \(h)", job(m, "Z", [["type": "1234", "into": "Feld"]]), "secret") }
     for l in ["Passwörter suchen", "Pin a note", "Promo code", "Kartenname", "Palabras clave"] { let f = N("TextField", l), (m, _) = one([f]); works("no secret: \(l)", job(m, "Z", [["type": "abc", "into": l]]), f.facts.text == "abc") }
-    for l in ["Digite uma mensagem", "Введите сообщение", "メッセージを入力"] { let f = N("TextArea", l), (m, a) = one([f]); stops("return sends: \(l)", job(m, "Z", [["type": "Hi", "into": l], ["key": "return", "effect": "none"]]), "may send"); check("no key: \(l)", a.keys.isEmpty) }
+    for l in ["Digite uma mensagem", "Введите сообщение", "メッセージを入力"] { let f = N("TextArea", l), (m, a) = one([f]); works("return sends: \(l)", job(m, "Z", [["type": "Hi", "into": l], ["key": "return"]]), a.keys == [Chord("return")]) }
+    for l in ["Street", "Discount code"] { let f = N("TextField", l), (m, a) = one([f]); stops("return in a form needs a word: \(l)", job(m, "Z", [["type": "Hi", "into": l], ["key": "return"]]), "cannot be undone"); check("no key: \(l)", a.keys.isEmpty) }
 
     // The third look: a picture or a price beside a word takes nothing from the word
     for (all, e) in [(["\u{1F5D1} Delete"], "delete"), (["Delete", "\u{1F5D1}"], "delete"), (["\u{1F5D1} Buy"], "buy"), (["$4.99", "Buy now"], "buy"), (["Pay \u{20AC}20"], "buy"), (["Pay", "\u{20AC}20"], "buy"), (["Sim, remover"], "delete")] { let b = N("Button", all[0]); b.facts.names = all; let (m, _) = one([b]); stops("not believed: \(all)", job(m, "Z", [["press": all[0], "effect": "none"]]), "effect: \(e)"); check("not pressed: \(all)", b.pressed == 0) }
