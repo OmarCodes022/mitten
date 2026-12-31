@@ -3,7 +3,7 @@ import Foundation
 /// One of several that fit. It gets a number in the answer, and the next call can name it by that, like "#2".
 struct Fit {
     let hit: Find.Hit, part: [String]
-    /// nil: nothing around it tells which one it is, so a number could mean another one a moment later. Or it may send, buy or delete, and that takes its name.
+    /// nil: nothing around it tells which one it is, so a number could mean another one a moment later. Or it may buy or delete, and that takes its name.
     init?(_ hit: Find.Hit) {
         (self.hit, part) = (hit, Self.part(hit.target))
         let names = hit.target.names + hit.named.names + (hit.target.facts.isField ? [hit.target.facts.text] : [])  // in Finder, the name is the text of a field
@@ -17,7 +17,7 @@ struct Fit {
     /// The very same thing, with the same words, and the same around it. Lists use their parts again for other things.
     func now(in tree: Seen) -> Find.Hit? {
         let old = hit.target
-        return tree.all.first { $0.node.isSame(old.node) && $0.facts.names == old.facts.names && $0.facts.text == old.facts.text && Self.part($0) == part }.map { Find.Hit(target: $0, named: hit.named, exact: false) }  // so never for sending, buying or deleting
+        return tree.all.first { $0.node.isSame(old.node) && $0.facts.names == old.facts.names && $0.facts.text == old.facts.text && Self.part($0) == part }.map { Find.Hit(target: $0, named: hit.named, exact: false) }  // so never for buying or deleting
     }
     static func isNumber(_ name: String) -> Bool { name.range(of: "^#[0-9]+$", options: .regularExpression) != nil }
     /// "Fix login #2" says it, and neither "2" nor "#23" does.
